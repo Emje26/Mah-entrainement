@@ -23,7 +23,7 @@ button.u:focus-visible{outline:3px solid var(--b);outline-offset:2px}
 #aide{position:fixed;z-index:10;top:10px;left:10px}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/aframe@1.7.1/dist/aframe-master.min.js"></script>
-<script src="data.js"></script>
+<script src="data.js"></script><script src="xl.js"></script>
 <script>
 const PAL={R:'#86dcb3',B:'#9fe3c0',K:'#e6fff2',G:'#1F9D55',W:'#0a3528',Y:'#14553d'};
 const FT='Anton,Impact,"Arial Narrow",sans-serif',FB='Inter,"Helvetica Neue",Arial,sans-serif',FM='"Space Mono",ui-monospace,monospace';
@@ -44,7 +44,7 @@ AFRAME.registerComponent('loop',{tick(t,dt){window.__u&&window.__u(Math.min(dt,1
 <body>
 <div id="card">
   <h1><b>La Travesía</b> VR</h1>
-  <p>11 niveaux de pièges, puis le boss. Une phrase trouée, trois formes : vise la bonne avant la fin du chrono. 9 sur 10 pour passer au niveau suivant ; moins de 6 et tu redescends d'un niveau. Chaque erreur affiche la règle et revient en fin de série.</p>
+  <p>Parcours 7 h 30 : touche « PARCOURS 7 H 30 ». Les niveaux sont générés sans fin jusqu'au bout du chrono, à partir de tes erreurs, de ta vitesse et de ce que tu n'as pas revu depuis longtemps. Un sprint tous les quatre niveaux. Pause proposée toutes les 45 minutes.</p>
   <p id="vr" class="m"></p>
   <p class="m">Allongé ou assis : maintiens le bouton de saisie (sur le côté de la manette, sous le majeur) pour attraper toute la scène et la placer où tu veux, même au-dessus de toi. B ou Y la remet droite devant toi.</p>
   <button class="u" id="fold">Replier</button>
@@ -62,8 +62,8 @@ AFRAME.registerComponent('loop',{tick(t,dt){window.__u&&window.__u(Math.min(dt,1
 
 <script>
 {
-const LV=window.LV,$=s=>document.querySelector(s),scene=$('a-scene'),T=THREE,NL=LV.length,BOSS=NL;
-let sv={un:1,best:{},rec:0,errs:[]};try{Object.assign(sv,JSON.parse(localStorage.getItem('travesia-vr')||'{}'))}catch(e){}
+const LV=window.LV,AV=window.LV.concat(window.XL||[]),GEN=-2,$=s=>document.querySelector(s),scene=$('a-scene'),T=THREE,NL=LV.length,BOSS=NL;
+let sv={un:1,best:{},rec:0,errs:[],st:{},gen:0,lim:5,hist:[]};try{Object.assign(sv,JSON.parse(localStorage.getItem('travesia-vr')||'{}'))}catch(e){}
 const save=()=>{try{localStorage.setItem('travesia-vr',JSON.stringify(sv))}catch(e){}};
 const fold=()=>{$('#card').hidden=true;$('#aide').hidden=false};$('#fold').onclick=fold;$('#aide').onclick=()=>{$('#card').hidden=false;$('#aide').hidden=true};
 const VR_URL='https://raw.githack.com/Emje26/Mah-entrainement/gorgias-vr/travesia/index.html';
@@ -107,19 +107,19 @@ function series(lvl,list){audio();fold();align();let q;
   if(list)q=list.map(k=>{const [l,i]=k.split(':').map(Number);return{l,i}});
   else if(lvl===BOSS)q=shuffle(LV.flatMap((L,l)=>L.q.map((x,i)=>({l,i}))));
   else q=shuffle(LV[lvl].q.map((x,i)=>({l:lvl,i}))).slice(0,10);
-  G={lvl,list:!!list,q,k:0,ok:0,miss:[],retry:[],combo:0,best:0,phase:'main',t0:0,lim:lvl===BOSS?6:Math.max(5,9-lvl*.4)};show('play');ask()}
+  G={lvl,list:!!list,q,q0:q.length,k:0,ok:0,miss:[],retry:[],combo:0,best:0,phase:'main',t0:0,lim:lvl===GEN?(sv.gen%4===3?Math.max(2.5,sv.lim*.75):sv.lim):lvl===BOSS?6:Math.max(5,9-lvl*.4)};show('play');ask()}
 function ask(){if(!G)return;if(G.k>=G.q.length){if(G.phase==='main'&&G.retry.length&&G.lvl!==BOSS){G.phase='retry';G.q=shuffle(G.retry);G.retry=[];G.k=0;setFb('RATTRAPAGE : tes erreurs reviennent. Elles ne comptent plus.','B');setTimeout(ask,1400);return}
     if(G.phase==='retry'&&G.retry.length){G.q=shuffle(G.retry);G.retry=[];G.k=0}else return finish()}
-  const it=G.q[G.k],L=LV[it.l],Q=L.q[it.i];G.cur={it,Q,opts:shuffle([Q[1],...Q[2].split('|')])};lock=false;
-  setTop(G.lvl===BOSS?'BOSS':G.list?'ERREURS':`NIVEAU ${G.lvl+1}`,L.n,L.r);setSen(Q[0],null,null,hintOf(Q));setFb(null);
+  const it=G.q[G.k],L=AV[it.l],Q=L.q[it.i];G.cur={it,Q,opts:shuffle([Q[1],...Q[2].split('|')])};lock=false;
+  setTop(G.lvl===GEN?(sv.gen%4===3?'SPRINT ':'GÉNÉRÉ ')+(sv.gen+1):G.lvl===BOSS?'BOSS':G.list?'ERREURS':`NIVEAU ${G.lvl+1}`,L.n,L.r);setSen(Q[0],null,null,hintOf(Q));setFb(null);
   G.cur.opts.forEach((o,i)=>{const e=$('#c'+i);e.setAttribute('tl',{t:o,c:'W'});e.dataset.v=o;vis(e,true)});vis($('#cOk'),false);G.t0=performance.now();hud()}
 function hintOf(Q){const o=[Q[1],...Q[2].split('|')],p=Q[3].split(','),v=p[0].trim();return o.includes(v)?p.slice(1).join(',').trim():Q[3]}
-let TIM,timS=+(localStorage.getItem('travesia-vr-8h')||28800),timLast=-1,timAcc=0;
-function drawTim(){if(!TIM)return;const x=TIM.x,W=TIM.W,H=TIM.H,t=Math.max(0,Math.ceil(timS)),h=Math.floor(t/3600),m=Math.floor(t%3600/60),sc=t%60;x.fillStyle='#04201a';x.fillRect(0,0,W,H);x.fillStyle='#86dcb3';x.fillRect(0,H-8,W*(1-t/28800),8);x.fillStyle='#e6fff2';x.font='700 '+Math.round(H*.6)+'px Arial';x.textAlign='center';x.textBaseline='middle';x.fillText(t>0?`8 H · RESTE ${h}:${String(m).padStart(2,'0')}:${String(sc).padStart(2,'0')}`:'8 HEURES FAITES',W/2,H*.45);TIM.t.needsUpdate=true}
-function timTick(dt){if(!G||timS<=0)return;timS-=dt;timAcc+=dt;const sec=Math.ceil(timS);if(sec!==timLast){timLast=sec;drawTim()}if(timAcc>5){timAcc=0;try{localStorage.setItem('travesia-vr-8h',String(timS))}catch(e){}}}
+let TIM,timS=+(localStorage.getItem('travesia-vr-730')||27000),timLast=-1,timAcc=0,sinceP=0;
+function drawTim(){if(!TIM)return;const x=TIM.x,W=TIM.W,H=TIM.H,t=Math.max(0,Math.ceil(timS)),h=Math.floor(t/3600),m=Math.floor(t%3600/60),sc=t%60;x.fillStyle='#04201a';x.fillRect(0,0,W,H);x.fillStyle='#86dcb3';x.fillRect(0,H-8,W*(1-t/27000),8);x.fillStyle='#e6fff2';x.font='700 '+Math.round(H*.6)+'px Arial';x.textAlign='center';x.textBaseline='middle';x.fillText(t>0?`RESTE ${h}:${String(m).padStart(2,'0')}:${String(sc).padStart(2,'0')}`:'7 H 30 FAITES',W/2,H*.45);TIM.t.needsUpdate=true}
+function timTick(dt){if(!G||timS<=0)return;timS-=dt;timAcc+=dt;sinceP+=dt;const sec=Math.ceil(timS);if(sec!==timLast){timLast=sec;drawTim()}if(timAcc>5){timAcc=0;try{localStorage.setItem('travesia-vr-730',String(timS))}catch(e){}}}
 window.timTick=timTick;
 function hud(){if(!G)return;const n=G.lvl===BOSS?`${G.ok}`:G.phase==='retry'?'RATTRAPAGE':`${Math.min(G.k+1,G.q.length)}/${G.q.length}`;setHud(n,G.combo>1?`COMBO X${G.combo}`:'',G.lvl===BOSS?`RECORD ${sv.rec}`:`JUSTES ${G.ok}`)}
-function answer(v){if(!G||lock||mode!=='play')return;lock=true;const {Q,it}=G.cur,ok=v===Q[1],main=G.phase==='main';
+function answer(v){if(!G||lock||mode!=='play')return;lock=true;const {Q,it}=G.cur,ok=v===Q[1],main=G.phase==='main';{const kk=key(it.l,it.i),x=sv.st[kk]||(sv.st[kk]={n:0,ok:0,rt:0}),rt=(performance.now()-G.t0)/1000;x.n++;x.t=Date.now();if(ok){x.ok++;x.rt+=rt}if(G.lvl===GEN){G.rtS=(G.rtS||0)+(ok?rt:0);G.rtN=(G.rtN||0)+(ok?1:0)}}
   G.cur.opts.forEach((o,i)=>{const e=$('#c'+i);e.setAttribute('tl',{t:o,c:o===Q[1]?'G':o===v?'R':'Y'})});
   if(ok){if(main)G.ok++;G.combo++;G.best=Math.max(G.best,G.combo);setSen(Q[0],Q[1],'G',hintOf(Q));setFb(Q[4],'G');const k=Math.pow(2,Math.min(G.combo,12)/12);tone(523*k,.09);setTimeout(()=>tone(784*k,.12,'triangle'),60);buzz(.35,40);
     sv.errs=sv.errs.filter(e=>e!==key(it.l,it.i));G.k++;hud();setTimeout(ask,G.lvl===BOSS?650:1100)}
@@ -128,16 +128,26 @@ function answer(v){if(!G||lock||mode!=='play')return;lock=true;const {Q,it}=G.cu
     if(main)G.miss.push(it);G.retry.push(it);G.k++;
     if(G.lvl===BOSS){G.dead=true;setTimeout(finish,2600);return}
     G.cur.opts.forEach((o,i)=>vis($('#c'+i),o===Q[1]));vis($('#cOk'),true)}hud()}
+function genKeys(){const now=Date.now(),sprint=sv.gen%4===3,all=[];AV.forEach((L,l)=>L.q.forEach((q,i)=>{const k=key(l,i),x=sv.st[k],acc=x&&x.n?x.ok/x.n:0,slow=x&&x.ok?Math.min(1.5,(x.rt/x.ok)/Math.max(2,sv.lim)):0,age=x&&x.t?Math.min(2,(now-x.t)/900000):0;
+  let s=sprint?(x&&x.n?acc*2+age:0)+Math.random():(x&&x.n?(1-acc)*4+slow+age:3)+(sv.errs.includes(k)?2:0)+(l>=LV.length?.8:0)+Math.random()*1.2;all.push([s,k])}));
+  all.sort((a,b)=>b[0]-a[0]);return shuffle(all.slice(0,sprint?14:10).map(x=>x[1]))}
+function genEnd(g){const n=g.q0,acc=g.ok/n,rt=g.rtN?g.rtS/g.rtN:sv.lim,old=sv.lim;let why;
+  if(acc>=.9){sv.lim=Math.max(2.5,Math.min(sv.lim*.9,rt*1.7+.6));why='TU ES JUSTE ET RAPIDE : CHRONO PLUS COURT ('+sv.lim.toFixed(1)+' S)'}
+  else if(acc<.7){sv.lim=Math.min(9,sv.lim*1.15);why='TROP D\'ERREURS : CHRONO PLUS LONG ('+sv.lim.toFixed(1)+' S), TES PIÈGES REVIENNENT'}
+  else why='CHRONO GARDÉ ('+sv.lim.toFixed(1)+' S), TES PIÈGES REVIENNENT';
+  sv.gen++;sv.hist=(sv.hist||[]).concat([[Math.round(acc*100),+rt.toFixed(1),+old.toFixed(1)]]).slice(-200);return why}
 function finish(){if(!G)return;const g=G;G=null;let big,msg,col='K',next=null;
+  if(g.lvl===GEN){big=`${g.ok}/${g.q0}`;msg=genEnd(g);col=g.ok/g.q0>=.9?'G':'K';if(timS<=0)msg='7 H 30 FAITES. TU FERMES. TU DORS.';else if(sinceP>=2700){sinceP=0;msg='PAUSE 10 MIN : ENLÈVE LE CASQUE, DE L\'EAU. PUIS « NIVEAU SUIVANT ».'}else setTimeout(()=>{if(!G&&mode==='end'&&$('#eNext').dataset.gen)series(GEN,genKeys())},4500)}
+  else 
   if(g.lvl===BOSS){const s=g.ok;if(s>sv.rec){sv.rec=s;msg='NOUVEAU RECORD'}else msg=`RECORD : ${sv.rec}`;big=`${s} D'AFFILÉE`;col=s>=30?'G':'K'}
   else if(g.list){big=`${g.ok}/${g.q.length}`;msg=sv.errs.length?`IL RESTE ${sv.errs.length} ERREURS EN MÉMOIRE`:'TOUTES TES ERREURS SONT CORRIGÉES'}
   else{const s=g.ok,n=10;sv.best[g.lvl]=Math.max(sv.best[g.lvl]||0,s);big=`${s}/${n}`;
     if(s>=9){sv.un=Math.max(sv.un,Math.min(BOSS+1,g.lvl+2));msg=g.lvl+1<NL?'NIVEAU VALIDÉ : LE SUIVANT EST OUVERT':'TOUS LES NIVEAUX VALIDÉS : LE BOSS T\'ATTEND';col='G';next=g.lvl+1}
     else if(s<6&&g.lvl>0){sv.un=Math.max(1,Math.min(sv.un,g.lvl));msg=`RÉTROGRADÉ : REFAIS LE NIVEAU ${g.lvl}`;col='R';next=g.lvl-1}
     else{msg='PAS ASSEZ : IL FAUT 9/10. RECOMMENCE.';col='R'}}
-  save();setTop('RÉSULTAT',big,msg);setSen(g.miss.length?'Tes pièges : '+[...new Set(g.miss.map(m=>LV[m.l].q[m.i][1]))].slice(0,8).join(' · '):'Aucun piège : sans faute.',null,null,`combo max x${g.best}`);setFb(msg,col);
+  save();setTop('RÉSULTAT',big,msg);setSen(g.miss.length?'Tes pièges : '+[...new Set(g.miss.map(m=>AV[m.l].q[m.i][1]))].slice(0,8).join(' · '):'Aucun piège : sans faute.',null,null,`combo max x${g.best}`);setFb(msg,col);
   tone(392,.2,'square',.16);setTimeout(()=>tone(col==='G'?784:196,.4,'square',.16),200);
-  setHud('FIN','',g.lvl===BOSS?`RECORD ${sv.rec}`:`JUSTES ${g.ok}`);show('end');$('#eNext').setAttribute('tl',{t:next!==null&&next!==g.lvl?(next>g.lvl?'NIVEAU SUIVANT':'NIVEAU PRÉCÉDENT'):'REJOUER',c:'R'});$('#eNext').dataset.n=next!==null?next:g.lvl;$('#eNext').dataset.list=g.list?'1':''}
+  setHud('FIN','',g.lvl===BOSS?`RECORD ${sv.rec}`:`JUSTES ${g.ok}`);show('end');$('#eNext').setAttribute('tl',{t:next!==null&&next!==g.lvl?(next>g.lvl?'NIVEAU SUIVANT':'NIVEAU PRÉCÉDENT'):'REJOUER',c:'R'});$('#eNext').dataset.n=next!==null?next:g.lvl;$('#eNext').dataset.list=g.list&&g.lvl!==GEN?'1':'';$('#eNext').dataset.gen=g.lvl===GEN&&timS>0?'1':'';if(g.lvl===GEN)$('#eNext').setAttribute('tl',{t:'NIVEAU SUIVANT',c:'R'})}
 
 /* ---------- menu et commandes ---------- */
 const E=(id,w,h,x,y,z,c,t,f)=>`<a-entity id="${id}" geometry="primitive:plane;width:${w};height:${h}" material="shader:flat" position="${x} ${y} ${z}" tl="t:${t};c:${c}${f?';f:true':''}"></a-entity>`;
@@ -147,7 +157,7 @@ const MENU=[...LV.map((l,i)=>'#l'+i),'#l'+BOSS,'#lErr'],PLAY=['#bMenu'],END=['#e
 function show(m){mode=m;COVER.m.visible=m==='menu';[TOP.m,SEN.m,HUD.m,BAR].forEach(o=>o.visible=m!=='menu');if(m!=='play'){FB2.m.visible=m==='end'}
   MENU.forEach(s=>vis($(s),m==='menu'));PLAY.forEach(s=>vis($(s),m==='play'));END.forEach(s=>vis($(s),m==='end'));[0,1,2,'Ok'].forEach(i=>vis($('#c'+i),false));if(m==='menu')paint();if(m==='end')vis($('#eErr'),sv.errs.length>0);refresh()}
 function paint(){LV.forEach((l,i)=>{const open=i<sv.un,b=sv.best[i];$('#l'+i).setAttribute('tl',{t:`${i+1}. ${l.n}`,c:open?(b>=9?'G':'W'):'Y',sub:open?(b!==undefined?`meilleur : ${b}/10`:'à faire'):'verrouillé'})});
-  $('#l'+BOSS).setAttribute('tl',{t:'BOSS : MORT SUBITE',c:sv.un>NL?'R':'Y',sub:sv.un>NL?`tout mélangé · record ${sv.rec}`:'valide les 11 niveaux'});
+  $('#l'+BOSS).setAttribute('tl',{t:'PARCOURS 7 H 30',c:'R',sub:`niveaux générés · ${sv.gen} faits`});
   $('#lErr').setAttribute('tl',{t:'REFAIRE MES ERREURS',c:sv.errs.length?'B':'Y',sub:`${sv.errs.length} en mémoire`})}
 function align(){if(!scene.is('vr-mode')){stage.position.set(0,0,0);stage.rotation.set(0,0,0);return}const cam=$('#cam').object3D,v=new T.Vector3(),q=new T.Quaternion(),f=new T.Vector3();cam.getWorldPosition(v);cam.getWorldQuaternion(q);f.set(0,0,-1).applyQuaternion(q);stage.position.set(v.x,v.y-1.6,v.z);stage.rotation.set(0,Math.atan2(-f.x,-f.z),0)}
 
@@ -168,10 +178,10 @@ function init(){stage=$('#stage').object3D;
     LV.map((l,i)=>E('l'+i,.72,.27,(-1.14+.76*(i%4)).toFixed(2),(1.5-.31*Math.floor(i/4)).toFixed(2),-2.8,'W','',0)).join('')+E('l'+BOSS,.72,.27,1.14,.88,-2.8,'Y','')+E('lErr',1.48,.24,0,.52,-2.8,'B','')+
     E('bMenu',.5,.16,-1.25,.6,-2.6,'K','MENU')+E('eNext',.9,.24,-1.0,.5,-2.6,'R','')+E('eErr',.9,.24,0,.5,-2.6,'B','MES ERREURS')+E('eMenu',.9,.24,1.0,.5,-2.6,'K','MENU'));
   setTimeout(()=>{[0,1,2].forEach(i=>$('#c'+i).addEventListener('click',()=>answer($('#c'+i).dataset.v)));$('#cOk').addEventListener('click',()=>{if(G&&!G.dead){vis($('#cOk'),false);ask()}});
-    LV.forEach((l,i)=>$('#l'+i).addEventListener('click',()=>{if(i<sv.un)series(i)}));$('#l'+BOSS).addEventListener('click',()=>{if(sv.un>NL)series(BOSS)});
+    LV.forEach((l,i)=>$('#l'+i).addEventListener('click',()=>{if(i<sv.un)series(i)}));$('#l'+BOSS).addEventListener('click',()=>series(GEN,genKeys()));
     $('#lErr').addEventListener('click',()=>{if(sv.errs.length)series(-1,shuffle(sv.errs).slice(0,10))});$('#eErr').addEventListener('click',()=>{if(sv.errs.length)series(-1,shuffle(sv.errs).slice(0,10))});
     $('#bMenu').addEventListener('click',()=>{G=null;show('menu')});$('#eMenu').addEventListener('click',()=>show('menu'));
-    $('#eNext').addEventListener('click',()=>{const e=$('#eNext');if(e.dataset.list)series(-1,shuffle(sv.errs).slice(0,10));else series(+e.dataset.n)});
+    $('#eNext').addEventListener('click',()=>{const e=$('#eNext');if(e.dataset.gen){series(GEN,genKeys());return}if(e.dataset.list)series(-1,shuffle(sv.errs).slice(0,10));else series(+e.dataset.n)});
     show('menu');document.fonts&&Promise.all(['92px Anton','700 40px Inter','32px "Space Mono"'].map(f=>document.fonts.load(f))).then(()=>{drawCover();document.querySelectorAll('[tl]').forEach(e=>e.components.tl.update());paint()}).catch(()=>{})},250);
   const fov=()=>{if(scene.is('vr-mode'))return;const a=innerWidth/innerHeight;$('#cam').setAttribute('camera','fov',a<1?100:Math.max(62,Math.min(80,2*Math.atan(Math.tan(.66)/a)*180/Math.PI)));$('#rig').object3D.position.z=a<1?1.7:(a<1.5?.9:0)};fov();addEventListener('resize',fov);
   scene.addEventListener('enter-vr',()=>{fold();audio();$('#rig').object3D.position.z=0;setTimeout(align,700)});scene.addEventListener('exit-vr',()=>{align();fov()});
