@@ -162,7 +162,7 @@ gl_FragColor=vec4(mix(vec3(0.953,0.937,0.894),vec3(0.145,0.251,0.722),min(1.0,g*
 function init(){stage=$('#stage').object3D;
   const sky=new T.Mesh(new T.SphereGeometry(40,48,32),new T.ShaderMaterial({vertexShader:VSH,fragmentShader:FSH,side:T.BackSide,depthWrite:false}));sky.position.y=1.6;sky.renderOrder=-3;stage.add(sky);
   const fl=new T.Mesh(new T.CircleGeometry(15,48),new T.MeshBasicMaterial({color:0xECE7DA}));fl.rotation.x=-Math.PI/2;stage.add(fl);
-  TOP=panel(3.1,.5,0,2.78,-3.05);SEN=panel(3.1,.95,0,2.02,-3.0);HUD=panel(1.5,.16,0,1.4,-2.95);FB2=panel(2.6,.34,0,.8,-2.7);COVER=panel(2.9,1.1,0,2.25,-3.05);drawCover();TIM=panel(1.5,.22,0,3.22,-3.05);drawTim();
+  TOP=panel(3.1,.5,0,2.78,-3.05);SEN=panel(3.1,.95,0,2.02,-3.0);HUD=panel(1.5,.16,0,1.4,-2.95);FB2=panel(2.6,.34,0,.8,-2.7);COVER=panel(2.9,1.1,0,2.25,-3.05);drawCover();TIM=panel(7,1.05,0,4.3,-5.5);drawTim();
   BAR=new T.Mesh(new T.PlaneGeometry(3.1,.04),new T.MeshBasicMaterial({color:PAL.K}));BAR.position.set(0,1.5,-2.99);stage.add(BAR);
   $('#stage').insertAdjacentHTML('beforeend',[0,1,2].map(i=>E('c'+i,.95,.3,(-1.02+1.02*i).toFixed(2),1.14,-2.8,'W','')).join('')+E('cOk',.8,.22,0,.48,-2.7,'K','COMPRIS')+
     LV.map((l,i)=>E('l'+i,.72,.27,(-1.14+.76*(i%4)).toFixed(2),(1.5-.31*Math.floor(i/4)).toFixed(2),-2.8,'W','',0)).join('')+E('l'+BOSS,.72,.27,1.14,.88,-2.8,'Y','')+E('lErr',1.48,.24,0,.52,-2.8,'B','')+
