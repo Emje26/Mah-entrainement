@@ -23,11 +23,11 @@ button.g{background:#12141f;color:#efe9dc;border:1px solid rgba(255,196,120,.45)
 <body>
 <div id="card">
   <h1>Focus tableaux · écriture</h1>
-  <p>Allongé ou assis. La boule te met en focus (6 min), puis tu écris les treize cartels avec les manettes : une copie avec le modèle, une écriture de mémoire, un rappel éclair du tableau d'avant, puis un rappel final noté sur 20. La boule respire juste au-dessus du clavier. La voix donne seulement des inductions de focus.</p>
+  <p>Allongé ou assis. La boule te met en focus (6 min), puis tu écris avec les manettes, tableau par tableau : le cartel et l'idée clé du cours, d'abord en copie, puis de mémoire, avec un rappel éclair du tableau d'avant et un rappel final noté sur 20. Le noyau, ce sont les 6 tableaux qui portent le raisonnement du chapitre ; « Les 13 » ajoute les sept autres. La boule respire juste au-dessus du clavier. La voix donne seulement des inductions de focus.</p>
   <p><b>Écrire :</b> pointe une lettre avec le rayon d'une manette, gâchette pour la taper. Lettres et chiffres seulement : espaces, virgules et accents se posent tout seuls. Touche INDICE pour faire apparaître la lettre suivante. Inspire, tu lis. Expire, tu écris.</p>
   <p><b>Casque :</b> bouton VR en bas à droite, puis gâchette pour commencer. Gâchette hors du clavier : une pensée repérée. Bouton de saisie : déplacer la scène. B ou Y : recentrer sur ton regard. A ou X : pause. La séance reprend au tableau où tu t'es arrêté.</p>
   <p>Écouteurs ou son du casque conseillés.</p>
-  <div id="row"><button id="go">Commencer</button></div>
+  <div id="row"><button id="go">Noyau : 6 tableaux</button><button id="goall" class="g">Les 13</button></div>
   <p id="hist"></p>
   <button id="fold" class="g">Replier</button>
 </div>
@@ -45,7 +45,7 @@ const DIST=3,Y=1.6;
 const C={souffle:new T.Color('#8fa8ff'),descente:new T.Color('#5b6cff'),point:new T.Color('#e8f6ff'),charge:new T.Color('#ffa63d'),charge2:new T.Color('#ffd27a'),eveil:new T.Color('#ffffff'),appr:new T.Color('#7fe0c0'),rappel:new T.Color('#9fd0ff'),regard:new T.Color('#e8f6ff')};
 let orb,pic,gz,TLd,picN=0,picOn=0,picW=1.5,picH=1.5;
 function show(n){if(n===picN)return;picN=n;picOn=0;if(!n)return;const w=D.works[n-1];TLd.load(w.f,tx=>{if(picN!==n)return;tx.colorSpace=T.SRGBColorSpace;const old=pic.material.map;pic.material.map=tx;pic.material.needsUpdate=true;if(old)old.dispose();const a=tx.image.width/tx.image.height;let h=1.55,wd=h*a;if(wd>2.1){wd=2.1;h=wd/a}picW=wd;picH=h;picOn=1})}
-let pk=1,exh=false;
+let pk=1,exh=false,MODE='core';try{MODE=localStorage.getItem('tableaux-ecrit-mode')||'core'}catch(e){}
 let stage,core,glow1,glow2,ring,rip,pts,ptsPos,sub,subC,subT,ctx=null,master=null,pad=null,noiseG=null;
 let S=null,cur={s:.2,g:1,c:new T.Color('#8fa8ff'),sp:.02},lastSeg=-1,lastLine=-1;
 
@@ -84,12 +84,12 @@ const note=()=>{const st=Wm?Wm.st:{ft:0,fc:0};return st.ft?Math.round(200*st.fc/
 const score=()=>{const st=Wm?Wm.st:null;if(!st)return '';return `Rappel final : ${String(note()).replace('.',',')} sur 20. Écrit sur l'expiration : ${st.ch?Math.round(100*st.ex/st.ch):0} %. Indices : ${st.hint}. Pensées repérées : ${S.n}.`};
 const trOf=t=>{let i=0;D.tracks.forEach((x,k)=>{if(t>=x.t0)i=k});return i};
 function load(t){S.tr=trOf(t);S.aud=false;const off=t-D.tracks[S.tr].t0;V.src=D.tracks[S.tr].f;const go=()=>{V.removeEventListener('loadedmetadata',go);try{V.currentTime=off}catch(e){}const p=V.play();if(p&&p.then)p.then(()=>{S&&(S.aud=true)}).catch(()=>{S&&(S.aud=false)});else S.aud=true};V.addEventListener('loadedmetadata',go);V.load()}
-const keep=()=>{try{localStorage.setItem('tableaux-ecrit',JSON.stringify({t:S.t,n:S.n,got:S.got,w:Wm?{i:Wm.blk,st:Wm.st}:null}))}catch(e){}};
+const keep=()=>{try{localStorage.setItem('tableaux-ecrit',JSON.stringify({t:S.t,n:S.n,got:S.got,w:Wm?{i:Wm.blk,st:Wm.st,m:S.mode}:null}))}catch(e){}};
 
 function clock(){if(!S)return 0;if(S.hold)return D.T1;if(S.aud&&!V.paused&&V.readyState>=2){const t=D.tracks[S.tr].t0+V.currentTime;S.t0=performance.now()-t*1000;return t}return S.paused?S.t:(performance.now()-S.t0)/1000}
 function start(){audio();$('#card').classList.add('min');$('#fold').textContent='Aide';align();
   let sv=null;try{sv=JSON.parse(localStorage.getItem('tableaux-ecrit')||'null')}catch(e){}const t0=sv&&sv.t>60&&sv.t<=D.T1+1?Math.max(0,sv.t-8):0;
-  S={t0:performance.now()-t0*1000,t:t0,n:t0?sv.n||0:0,got:{},aud:false,paused:false,done:false,tr:0,kp:0,hold:false,wdone:false,sv:t0&&sv.w?sv.w:null};Wm=null;lastSeg=-1;lastLine=-1;
+  S={t0:performance.now()-t0*1000,t:t0,n:t0?sv.n||0:0,got:{},aud:false,paused:false,done:false,tr:0,kp:0,hold:false,wdone:false,mode:MODE,sv:t0&&sv.w?sv.w:null};Wm=null;lastSeg=-1;lastLine=-1;
   try{load(t0)}catch(e){}
   try{navigator.wakeLock&&navigator.wakeLock.request('screen').catch(()=>{})}catch(e){}chime(396,.07,3)}
 function pause(){if(!S||S.done)return;if(!S.paused){S.paused=true;S.t=clock();V.pause();I.pause();if(ctx)ctx.suspend()}else{S.paused=false;S.t0=performance.now()-S.t*1000;if(S.aud){try{V.currentTime=S.t-D.tracks[S.tr].t0}catch(e){}V.play().catch(()=>{})}if(ctx)ctx.resume()}}
@@ -112,20 +112,23 @@ function drawKb(){const x=kbC.getContext('2d'),w=kbC.width,h=kbC.height,cw=w/10,
 function fit(x,t,px,style,max){let p=px;do{x.font=style.replace('%',p);p-=2}while(x.measureText(t).width>max&&p>18)}
 function drawTx(){const x=txC.getContext('2d'),w=txC.width,W=Wm;x.clearRect(0,0,w,txC.height);if(!W||W.done){txT.needsUpdate=true;return}const tk=W.q[W.i],now=performance.now();
   x.textAlign='center';x.textBaseline='middle';x.fillStyle='#ffc478';x.font='600 34px system-ui,sans-serif';x.fillText(now<W.msgT?W.msg:tk.label,w/2,44);
-  x.fillStyle='#b9c2d6';const model=tk.kind==='copy'?tk.target:'de mémoire';fit(x,model,54,'italic 500 %px Georgia,serif',w-80);x.fillText(model,w/2,150);
+  x.fillStyle='#b9c2d6';const model=tk.model;fit(x,model,54,'italic 500 %px Georgia,serif',w-80);x.fillText(model,w/2,150);
   const done=tk.target.slice(0,W.pos),txt=done+(W.wait>0?'':'▌');x.fillStyle=W.wait>0?'#7fe0c0':'#ffffff';fit(x,txt||'▌',66,'600 %px system-ui,sans-serif',w-80);x.fillText(txt,w/2,290);txT.needsUpdate=true}
 function clip(k){const W=Wm;if(!W)return;W.cq.push(k);if(I.paused||I.ended)nextClip()}
 function nextClip(){const W=Wm;if(!W||!W.cq.length)return;const k=W.cq.shift(),c=D.ind[k];W.msg=c.x;W.msgT=performance.now()+(c.d+1.5)*1000;drawTx();try{I.src=c.f;const p=I.play();p&&p.catch&&p.catch(()=>{})}catch(e){}}
 I.addEventListener('ended',()=>{setTimeout(()=>{if(Wm&&!Wm.done){drawTx();nextClip()}},900)});
-function startWrite(){const q=[],L=D.works;L.forEach((w,n)=>{if(n)q.push({n:n-1,b:n,kind:'flash',label:'Rappel éclair : artiste et date du tableau d\'avant',target:L[n-1].a+', '+L[n-1].d});
-    q.push({n,b:n,kind:'copy',label:'Tableau '+(n+1)+' sur '+L.length+' : copie',target:full(w)});q.push({n,b:n,kind:'mem',label:'Tableau '+(n+1)+' sur '+L.length+' : de mémoire',target:full(w)})});
-  D.order.forEach((n,k)=>q.push({n,b:L.length,kind:'final',label:'Rappel final '+(k+1)+' sur '+L.length,target:full(L[n])}));
-  const sv=S.sv;Wm={q,i:0,blk:0,pos:0,e:0,first:true,wait:0,done:false,cq:[],msg:'',msgT:0,rot:4,nextInd:performance.now()+30000,st:sv&&sv.st?sv.st:{ch:0,ex:0,err:0,hint:0,ft:0,fc:0}};
-  if(sv&&sv.i){const k=q.findIndex(t=>t.b===sv.i);if(k>0){Wm.i=k;Wm.blk=sv.i;if(sv.i>=L.length)Wm.st.ft=Wm.st.fc=0}}
+function startWrite(){const q=[],L=D.works.slice(0,S.mode==='all'?D.works.length:D.core),N=L.length;
+  L.forEach((w,n)=>{const c=full(w),h='Tableau '+(n+1)+' sur '+N+' : ';
+    if(n)q.push({n:n-1,b:n,kind:'flash',label:'Rappel éclair : artiste et date du tableau d\'avant',model:'de mémoire',target:L[n-1].a+', '+L[n-1].d});
+    q.push({n,b:n,kind:'copy',label:h+'copie du cartel',model:c,target:c});q.push({n,b:n,kind:'copy',label:h+'copie de l\'idée clé',model:w.i,target:w.i});
+    q.push({n,b:n,kind:'mem',label:h+'cartel de mémoire',model:'de mémoire',target:c});q.push({n,b:n,kind:'mem',label:h+'idée clé de mémoire',model:c,target:w.i})});
+  D.order.filter(n=>n<N).forEach((n,k)=>{const c=full(L[n]);q.push({n,b:N,kind:'final',label:'Rappel final '+(k+1)+' sur '+N+' : cartel',model:'de mémoire',target:c});q.push({n,b:N,kind:'final',label:'Rappel final '+(k+1)+' sur '+N+' : idée clé',model:c,target:L[n].i})});
+  const sv=S.sv&&S.sv.m===S.mode?S.sv:null;Wm={q,i:0,blk:0,pos:0,e:0,first:true,wait:0,done:false,cq:[],msg:'',msgT:0,rot:4,nextInd:performance.now()+30000,st:sv&&sv.st?sv.st:{ch:0,ex:0,err:0,hint:0,ft:0,fc:0}};
+  if(sv&&sv.i){const k=q.findIndex(t=>t.b===sv.i);if(k>0){Wm.i=k;Wm.blk=sv.i;if(sv.i>=N)Wm.st.ft=Wm.st.fc=0}}
   kbEl.object3D.visible=true;txMesh.visible=true;[$('#hr'),$('#hl')].forEach(h=>h.setAttribute('raycaster','objects:.kb;far:6;lineColor:#ffd27a;lineOpacity:.5'));
   enter(true);clip(0)}
 function enter(first){const W=Wm,tk=W.q[W.i];W.pos=0;W.e=0;W.first=true;W.wait=0;while(W.pos<tk.target.length&&!isK(tk.target[W.pos]))W.pos++;show(tk.n+1);
-  if(tk.b!==W.blk){W.blk=tk.b;keep()}if(!first){chime(tk.kind==='copy'?528:440,.05,2);if(tk.kind==='mem')clip(1);else if(tk.kind==='flash')clip(2);else if(tk.kind==='final'&&W.q[W.i-1].kind!=='final')clip(3)}drawTx()}
+  if(tk.b!==W.blk){W.blk=tk.b;keep()}if(!first){chime(tk.kind==='copy'?528:440,.05,2);if(tk.kind==='mem'&&W.q[W.i-1].kind!=='mem')clip(1);else if(tk.kind==='flash')clip(2);else if(tk.kind==='final'&&W.q[W.i-1].kind!=='final')clip(3)}drawTx()}
 function endWrite(){const W=Wm;W.done=true;keep();kbEl.object3D.visible=false;txMesh.visible=false;dots.forEach(d=>d.visible=false);I.pause();[$('#hr'),$('#hl')].forEach(h=>h.setAttribute('raycaster','far:0.1;lineOpacity:0'));
   show(0);S.hold=false;S.wdone=true;S.t=D.T1;S.t0=performance.now()-D.T1*1000;lastLine=-1;try{load(D.T1)}catch(e){}}
 function accept(clean){const W=Wm,tk=W.q[W.i];if(tk.kind==='final'){W.st.ft++;if(clean)W.st.fc++}W.st.ch++;if(exh)W.st.ex++;W.pos++;while(W.pos<tk.target.length&&!isK(tk.target[W.pos]))W.pos++;W.e=0;W.first=true;
@@ -196,7 +199,7 @@ function init(){stage=$('#stage').object3D;const O0=new T.Group();O0.position.se
   subC=document.createElement('canvas');subC.width=1600;subC.height=240;subT=new T.CanvasTexture(subC);subT.colorSpace=T.SRGBColorSpace;
   sub=new T.Mesh(new T.PlaneGeometry(2.4,.36),new T.MeshBasicMaterial({map:subT,transparent:true,opacity:.8,depthWrite:false,toneMapped:false}));sub.position.set(0,-1.05,.4);O0.add(sub);
   initWrite(O0);write('Gâchette pour commencer');showHist();
-  $('#go').onclick=start;$('#fold').onclick=()=>{$('#card').classList.toggle('min');$('#fold').textContent=$('#card').classList.contains('min')?'Aide':'Replier'};
+  const pick=m=>()=>{MODE=m;try{localStorage.setItem('tableaux-ecrit-mode',m)}catch(e){}start()};$('#go').onclick=pick('core');$('#goall').onclick=pick('all');$('#fold').onclick=()=>{$('#card').classList.toggle('min');$('#fold').textContent=$('#card').classList.contains('min')?'Aide':'Replier'};
   addEventListener('keydown',e=>{if(S&&S.hold&&!S.paused&&e.key.length===1&&/[a-z0-9?]/i.test(norm(e.key)||e.key)){e.preventDefault();type(e.key==='?'?'?':norm(e.key));return}if(e.code==='Space'){e.preventDefault();(!S||S.done)?start():count()}if(e.code==='KeyP')pause()});
   const H=[$('#hr'),$('#hl')],m0=new T.Matrix4(),s0=new T.Matrix4(),mt=new T.Matrix4(),sc=new T.Vector3();let gh=null;
   H.forEach(h=>{h.addEventListener('triggerdown',()=>trig(h));['abuttondown','xbuttondown'].forEach(ev=>h.addEventListener(ev,pause));

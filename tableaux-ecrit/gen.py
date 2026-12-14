@@ -7,20 +7,20 @@ import numpy as np, soundfile as sf, sherpa_onnx
 OUT = sys.argv[1]
 M = '/home/claude/build/vits-piper-fr_FR-tom-medium'
 R = random.Random(11)
-W = [
- ("Duccio", "Maestà", "1288 à 1300", "tempera sur bois", "Berne, Kunstmuseum"),
- ("Lorenzetti", "Allégorie de la Paix", "1338 à 1340", "fresque", "Sienne, Palais public"),
- ("Robert Campin", "Nativité", "1425", "huile sur bois", "Dijon, musée des Beaux-Arts"),
- ("Van Eyck", "Les époux Arnolfini", "1434", "huile sur bois", "Londres, National Gallery"),
- ("Brunelleschi", "Coupole du Duomo", "1420 à 1436", "architecture", "Florence, cathédrale"),
- ("Masaccio", "Sainte Trinité", "1427", "fresque", "Florence, Santa Maria Novella"),
- ("Fra Filippo Lippi", "Annonciation", "1440 à 1442", "fresque", "Florence, San Lorenzo"),
- ("Fra Angelico", "Annonciation", "1442 à 1443", "fresque", "Florence, couvent de San Marco"),
- ("Piero della Francesca", "Annonciation", "1452 à 1466", "fresque", "Arezzo, San Francesco"),
- ("Piero della Francesca", "La Flagellation du Christ", "vers 1455", "huile et tempera sur bois", "Urbino, Musée national des Marches"),
- ("Le Pérugin", "La Remise des clés", "1481 à 1482", "fresque", "Vatican, chapelle Sixtine"),
- ("Mantegna", "Déploration du Christ mort", "vers 1490", "tempera sur bois", "Milan, pinacothèque de Brera"),
- ("Francesco del Cossa", "Annonciation", "1469", "tempera sur bois", "Dresde, Gemäldegalerie"),
+W = [  # artiste, titre, date, technique, lieu, idée clé du cours, numéro d'image ; les six premiers = le noyau
+ ("Duccio", "Maestà", "1288 à 1300", "tempera sur bois", "Berne, Kunstmuseum", "présenter et non représenter, fond d'or sacré", 1),
+ ("Van Eyck", "Portrait dit des époux Arnolfini", "1434", "huile sur bois", "Londres, National Gallery", "perspective par tâtonnements, murs convergents", 4),
+ ("Brunelleschi", "Coupole du Duomo", "1420 à 1436", "architecture", "Florence, cathédrale", "invente la perspective linéaire, point de vue unique", 5),
+ ("Masaccio", "Sainte Trinité", "1427", "fresque", "Florence, Santa Maria Novella", "construction géométrique strictement monofocale", 6),
+ ("Piero della Francesca", "La Flagellation du Christ", "vers 1455", "huile et tempera sur bois", "Urbino, Musée national des Marches", "lignes de fuite exemplaires, Nombre d'Or", 10),
+ ("Mantegna", "Déploration du Christ mort", "vers 1490", "tempera sur bois", "Milan, pinacothèque de Brera", "points de vue originaux, raccourcis brutaux", 12),
+ ("Lorenzetti", "Allégorie de la Paix", "1338 à 1340", "fresque", "Sienne, Palais public", "perspective expérimentale, pas de point de vue unifié", 2),
+ ("Robert Campin", "Nativité", "1425", "huile sur bois", "Dijon, musée des Beaux-Arts", "primitif flamand, paysage plus convaincant que les intérieurs", 3),
+ ("Fra Filippo Lippi", "Annonciation", "1440 à 1442", "fresque", "Florence, église San Lorenzo", "Annonciation, évolution de l'espace au Quattrocento", 7),
+ ("Fra Angelico", "Annonciation", "1442 à 1443", "fresque", "Florence, couvent de San Marco", "Annonciation, évolution de l'espace au Quattrocento", 8),
+ ("Piero della Francesca", "Annonciation", "1452 à 1466", "fresque", "Arezzo, église San Francesco", "maître absolu de la perspective linéaire, auteur d'un traité", 9),
+ ("Le Pérugin", "La Remise des clés", "1481 à 1482", "fresque", "Vatican, chapelle Sixtine", "abstraction mathématique, idéalise le récit biblique", 11),
+ ("Francesco del Cossa", "Annonciation", "1469", "tempera sur bois", "Dresde, Gemäldegalerie", "Daniel Arasse, On n'y voit rien, le regard de l'escargot", 13),
 ]
 tts = sherpa_onnx.OfflineTts(sherpa_onnx.OfflineTtsConfig(model=sherpa_onnx.OfflineTtsModelConfig(
     vits=sherpa_onnx.OfflineTtsVitsModelConfig(model=f'{M}/fr_FR-tom-medium.onnx', lexicon='', tokens=f'{M}/tokens.txt',
@@ -63,7 +63,7 @@ at(285, "Le point. Rien d'autre.")
 at(320, "Tu peux arrêter de compter.")
 tl.t = 326
 SEG.append({"t0": 326, "mode": "appr", "in": 4, "out": 6})
-say("Maintenant, tu écris. Treize tableaux, un à la fois.", gap=1.2)
+say("Maintenant, tu écris. Un tableau à la fois : son cartel, puis son idée clé.", gap=1.2)
 say("Le clavier apparaît sous la boule. Tu pointes une lettre avec une manette, et tu appuies sur la gâchette.", gap=1.2)
 say("Lettres et chiffres seulement. Les espaces, les virgules et les accents se posent tout seuls.", gap=1.2)
 say("Inspire : tu lis. Expire : tu écris. La boule reste sous tes yeux et te donne le rythme.", gap=2)
@@ -71,7 +71,7 @@ T1 = int(tl.t) + 1
 # ---------- éveil (après l'écriture) ----------
 tl.t = T1 + 1
 SEG.append({"t0": T1, "mode": "charge2", "in": 3, "out": 2})
-say("Les treize cartels sont écrits. Ta main les connaît.", gap=3)
+say("Les cartels et les idées sont écrits. Ta main les connaît.", gap=3)
 say("@score", s="Voici ton score.", gap=9)
 SEG.append({"t0": round(tl.t, 2), "mode": "eveil"})
 say("Je compte de un à cinq. À cinq, tu ouvres grand les yeux.", gap=2)
@@ -105,8 +105,8 @@ for k, (t0, t1) in enumerate([(0, T1), (T1, TOTAL)]):
             i = int((t - t0) * SR); m = min(len(a), len(buf) - i); buf[i:i + m] += a[:m]
     mp3(buf / peak * .9, f'{OUT}/audio/p{k}.mp3'); tracks.append({"t0": t0, "f": f"audio/p{k}.mp3"})
 order = list(range(len(W))); R.shuffle(order)
-works = [{"a": w[0], "t": w[1], "d": w[2], "k": w[3], "p": w[4], "f": f"../tableaux/img/t{i + 1:02d}.jpg"} for i, w in enumerate(W)]
+works = [{"a": w[0], "t": w[1], "d": w[2], "k": w[3], "p": w[4], "i": w[5], "f": f"../tableaux/img/t{w[6]:02d}.jpg"} for w in W]
 open(f'{OUT}/data.js', 'w').write('window.FOCUS_DATA=' + json.dumps(
     {"total": TOTAL, "T1": T1, "seg": SEG, "focus": [[250, 318]], "lines": LINES, "quiz": [], "tracks": tracks, "wake": WAKE,
-     "nn": len(W), "img": [], "works": works, "ind": ind, "order": order}, ensure_ascii=False) + ';\n')
+     "nn": len(W), "core": 6, "img": [], "works": works, "ind": ind, "order": order}, ensure_ascii=False) + ';\n')
 print('ok', len(LINES), 'phrases ; T1', T1, 'total', TOTAL)
