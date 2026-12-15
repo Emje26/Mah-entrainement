@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Regard · tableaux 1 h</title>
+<style>
+:root{--bg:#03040a;--txt:#efe9dc;--mut:#9a97a8;--red:#ff3b30;--line:rgba(255,255,255,.16)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--txt);font:16px/1.5 -apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden}
+button{font:600 17px/1 inherit;min-height:52px;padding:0 26px;border-radius:999px;border:0;background:var(--red);color:#fff;cursor:pointer}
+button.g{background:#12141f;color:var(--txt);border:1px solid var(--line);font-weight:500;font-size:14px;min-height:40px;padding:0 16px}
+#menu{position:fixed;inset:0;overflow:auto;padding:26px 20px 30px;max-width:520px;margin:0 auto}
+h1{font:600 38px/1.05 Georgia,serif;margin:0 0 6px}
+.lead{color:var(--mut);margin:0 0 14px}
+li{margin:5px 0}
+.box{border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:0 0 14px;font-size:14.5px}
+.seg{display:flex;gap:6px;margin:6px 0 16px}
+.seg button{flex:1;background:#12141f;color:var(--mut);border:1px solid var(--line);font-size:14px;min-height:42px;padding:0 6px;font-weight:500}
+.seg button.on{background:#2a1211;color:#fff;border-color:var(--red)}
+#go{width:100%}
+#msg{color:#ffb4ae;font-size:14px;min-height:20px;margin-top:10px}
+#hist{color:var(--mut);font-size:13px;margin-top:10px}
+#play{position:fixed;inset:0;display:none;border:0 solid var(--red);transition:border-width .15s}
+#play.on{display:block}
+#play.off{border-width:10px}
+#dot{position:absolute;left:50%;top:44%;width:26px;height:26px;margin:-13px;border-radius:50%;background:var(--red)}
+#dot::after{content:"";position:absolute;inset:9px;border-radius:50%;background:#03040a}
+#info{position:absolute;left:0;right:0;top:56%;text-align:center;padding:0 24px}
+#big{font:600 22px/1.3 Georgia,serif;min-height:58px}
+#small{color:var(--mut);font-size:14px;margin-top:6px}
+#top{position:absolute;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:center;padding:14px 16px;color:var(--mut);font-size:14px}
+#bar{position:absolute;top:0;left:0;height:3px;width:0;background:var(--red)}
+#pv{position:absolute;right:12px;bottom:calc(14px + env(safe-area-inset-bottom,0px));width:132px;height:176px;border-radius:12px;border:1px solid var(--line);background:#000}
+#vid{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+#res{position:fixed;inset:0;display:none;overflow:auto;padding:26px 20px 30px;max-width:520px;margin:0 auto}
+#res.on{display:block}
+.kpi{display:flex;gap:8px;margin:12px 0}
+.kpi div{flex:1;border:1px solid var(--line);border-radius:14px;padding:12px 4px;text-align:center}
+.kpi b{display:block;font:600 30px/1.1 Georgia,serif}
+.kpi span{font-size:12px;color:var(--mut)}
+#tl{width:100%;height:34px;border-radius:8px;border:1px solid var(--line);display:block;margin:6px 0 4px}
+#list{font-size:14px;color:var(--mut);margin:10px 0 16px;padding-left:18px}
+.hap{position:absolute;left:-999px;top:0;opacity:0}
+
+#card{position:absolute;left:0;right:0;top:50px;bottom:0;display:flex;flex-direction:column;align-items:center;padding:0 16px calc(14px + env(safe-area-inset-bottom,0px))}
+#pic{max-width:100%;max-height:42vh;border-radius:10px;display:block;margin:0 auto}
+#tag{font-size:12px;letter-spacing:.24em;text-transform:uppercase;color:var(--red);margin:12px 0 4px;min-height:18px}
+#q{font:600 24px/1.25 Georgia,serif;text-align:center;min-height:32px}
+#ans{font:500 18px/1.4 Georgia,serif;text-align:center;color:#f4efe3;margin-top:8px;min-height:76px;max-width:460px}
+#idea{font-size:14px;color:var(--mut);text-align:center;margin-top:4px;font-style:italic}
+#cbar{width:100%;max-width:460px;height:4px;background:#1b1e2c;border-radius:2px;margin-top:auto;overflow:hidden}
+#cbar i{display:block;height:100%;width:0;background:var(--red)}
+#btns{display:flex;gap:10px;width:100%;max-width:460px;margin-top:10px;min-height:56px}
+#btns button{flex:1;min-height:56px}
+#bOk{background:#2c6e55}#bKo{background:#12141f;border:1px solid var(--line)}
+#pv{width:78px;height:104px;right:8px;top:54px;bottom:auto;opacity:.85}
+#alert{z-index:5;position:absolute;left:0;right:0;top:50px;text-align:center;font:600 20px/1.2 Georgia,serif;color:#fff;background:var(--red);padding:8px;display:none}
+#play.off #alert{display:block}
+</style>
+</head>
+<body>
+<section id="menu">
+  <h1>Regard · tableaux</h1>
+  <p class="lead">1 heure de révision des 13 œuvres du chapitre perspective. La caméra suit tes yeux : au moindre décrochage, signal, et la carte en cours repart de zéro.</p>
+  <ul>
+    <li>Téléphone debout, à hauteur du visage, à 40 ou 50 cm, visage éclairé. Étalonnage de 6 secondes au début.</li>
+    <li><b>Étude</b> : le tableau et son cartel. Tu le dis à voix haute.</li>
+    <li><b>Rappel</b> : le tableau seul et une question. Tu réponds à voix haute avant que la réponse s'affiche, puis tu touches « Je l'avais » ou « Raté ».</li>
+    <li>D'abord le noyau de 6, puis les 7 autres, par lots de 3. Les ratés reviennent plus souvent. Les 6 dernières minutes : les 13 dans le désordre, avec score.</li>
+  </ul>
+  <div class="box"><b>Signal.</b> Double bip + bandeau rouge. Sur iPhone, Safari ne laisse pas une page web faire vibrer le téléphone (la vibration marche sur Android). Mets le son.</div>
+  <div>Sensibilité du regard</div>
+  <div class="seg" id="sens"><button data-v="0">Souple</button><button data-v="1" class="on">Normale</button><button data-v="2">Stricte</button></div>
+  <div>Durée</div>
+  <div class="seg" id="dur"><button data-v="15">15 min</button><button data-v="30">30 min</button><button data-v="60" class="on">1 h</button></div>
+  <button id="go">Activer la caméra et commencer</button>
+  <button id="goNo" class="g" style="width:100%;margin-top:10px">Lancer sans caméra</button>
+  <p id="msg"></p>
+  <p id="hist"></p>
+  <p class="lead" style="font-size:13px">L'image de la caméra reste sur ton téléphone. Rien n'est enregistré ni envoyé.</p>
+</section>
+
+<section id="play">
+  <div id="bar"></div>
+  <div id="top"><button class="g" id="stop">Arrêter</button><span id="clock"></span><button class="g" id="pause">Pause</button></div>
+  <div id="alert">Reviens. La carte repart.</div>
+  <div id="card">
+    <img id="pic" alt="">
+    <div id="tag"></div><div id="q"></div><div id="ans"></div><div id="idea"></div>
+    <div id="cbar"><i id="cfill"></i></div>
+    <div id="btns"><button id="bOk">Je l'avais</button><button id="bKo">Raté</button></div>
+  </div>
+  <canvas id="pv" width="156" height="208"></canvas>
+  <video id="vid" playsinline muted autoplay></video>
+  <label class="hap" id="hapL"><input type="checkbox" switch id="hapI"></label>
+</section>
+
+<section id="res">
+  <h1 id="r-title">Bilan</h1>
+  <div class="kpi"><div><b id="k1">0</b><span>rappel final</span></div><div><b id="k2">0</b><span>décrochages</span></div><div><b id="k3">0</b><span>plus longue tenue</span></div></div>
+  <canvas id="tl" width="960" height="68"></canvas>
+  <div style="font-size:12px;color:var(--mut)">Décrochages par tranche de la séance, de gauche à droite. Plus c'est rouge, plus tu as décroché.</div>
+  <ul id="list"></ul>
+  <button id="again" style="width:100%">Retour au menu</button>
+</section>
+
+<script type="module">
+const CDN="https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
+const MODEL="https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task";
+const $=id=>document.getElementById(id);
+const W=[{"a": "Duccio", "t": "Maestà", "d": "1288 à 1300", "k": "tempera sur bois", "p": "Berne, Kunstmuseum", "i": "présenter et non représenter, fond d'or sacré", "f": "../tableaux/img/t01.jpg"}, {"a": "Van Eyck", "t": "Portrait dit des époux Arnolfini", "d": "1434", "k": "huile sur bois", "p": "Londres, National Gallery", "i": "perspective par tâtonnements, murs convergents", "f": "../tableaux/img/t04.jpg"}, {"a": "Brunelleschi", "t": "Coupole du Duomo", "d": "1420 à 1436", "k": "architecture", "p": "Florence, cathédrale", "i": "invente la perspective linéaire, point de vue unique", "f": "../tableaux/img/t05.jpg"}, {"a": "Masaccio", "t": "Sainte Trinité", "d": "1427", "k": "fresque", "p": "Florence, Santa Maria Novella", "i": "construction géométrique strictement monofocale", "f": "../tableaux/img/t06.jpg"}, {"a": "Piero della Francesca", "t": "La Flagellation du Christ", "d": "vers 1455", "k": "huile et tempera sur bois", "p": "Urbino, Musée national des Marches", "i": "lignes de fuite exemplaires, Nombre d'Or", "f": "../tableaux/img/t10.jpg"}, {"a": "Mantegna", "t": "Déploration du Christ mort", "d": "vers 1490", "k": "tempera sur bois", "p": "Milan, pinacothèque de Brera", "i": "points de vue originaux, raccourcis brutaux", "f": "../tableaux/img/t12.jpg"}, {"a": "Lorenzetti", "t": "Allégorie de la Paix", "d": "1338 à 1340", "k": "fresque", "p": "Sienne, Palais public", "i": "perspective expérimentale, pas de point de vue unifié", "f": "../tableaux/img/t02.jpg"}, {"a": "Robert Campin", "t": "Nativité", "d": "1425", "k": "huile sur bois", "p": "Dijon, musée des Beaux-Arts", "i": "primitif flamand, paysage plus convaincant que les intérieurs", "f": "../tableaux/img/t03.jpg"}, {"a": "Fra Filippo Lippi", "t": "Annonciation", "d": "1440 à 1442", "k": "fresque", "p": "Florence, église San Lorenzo", "i": "Annonciation, évolution de l'espace au Quattrocento", "f": "../tableaux/img/t07.jpg"}, {"a": "Fra Angelico", "t": "Annonciation", "d": "1442 à 1443", "k": "fresque", "p": "Florence, couvent de San Marco", "i": "Annonciation, évolution de l'espace au Quattrocento", "f": "../tableaux/img/t08.jpg"}, {"a": "Piero della Francesca", "t": "Annonciation", "d": "1452 à 1466", "k": "fresque", "p": "Arezzo, église San Francesco", "i": "maître absolu de la perspective linéaire, auteur d'un traité", "f": "../tableaux/img/t09.jpg"}, {"a": "Le Pérugin", "t": "La Remise des clés", "d": "1481 à 1482", "k": "fresque", "p": "Vatican, chapelle Sixtine", "i": "abstraction mathématique, idéalise le récit biblique", "f": "../tableaux/img/t11.jpg"}, {"a": "Francesco del Cossa", "t": "Annonciation", "d": "1469", "k": "tempera sur bois", "p": "Dresde, Gemäldegalerie", "i": "Daniel Arasse, On n'y voit rien, le regard de l'escargot", "f": "../tableaux/img/t13.jpg"}];
+const CAL=6,SENS=[{g:.36,h:22,hold:.8},{g:.28,h:17,hold:.5},{g:.2,h:12,hold:.35}];
+let sens=1,mins=60,lm=null,stream=null,S=null,raf=0,ctx=null,lock=null,cam=true;
+const vid=$("vid"),pv=$("pv"),pc=pv.getContext("2d");
+const segs=(id,f)=>$(id).querySelectorAll("button").forEach(b=>b.onclick=()=>{f(+b.dataset.v);$(id).querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b))});
+segs("sens",v=>sens=v);segs("dur",v=>mins=v);
+function beep(f=880,d=.18,v=.25){if(!ctx)return;try{const n=ctx.currentTime,o=ctx.createOscillator(),g=ctx.createGain();o.type="sine";o.frequency.value=f;g.gain.setValueAtTime(0,n);g.gain.linearRampToValueAtTime(v,n+.01);g.gain.exponentialRampToValueAtTime(.0001,n+d);o.connect(g);g.connect(ctx.destination);o.start(n);o.stop(n+d+.05)}catch(e){}}
+function buzz(){try{navigator.vibrate&&navigator.vibrate([180,60,180])}catch(e){}try{$("hapL").click()}catch(e){}beep(880,.16);setTimeout(()=>beep(660,.2),170)}
+async function load(){if(lm)return;$("msg").textContent="Chargement du suivi du visage…";
+  const {FaceLandmarker,FilesetResolver}=await import(CDN+"/vision_bundle.mjs");const fs=await FilesetResolver.forVisionTasks(CDN+"/wasm");
+  const opt=d=>({baseOptions:{modelAssetPath:MODEL,delegate:d},runningMode:"VIDEO",numFaces:1,outputFaceBlendshapes:true,outputFacialTransformationMatrixes:true});
+  try{lm=await FaceLandmarker.createFromOptions(fs,opt("GPU"))}catch(e){lm=await FaceLandmarker.createFromOptions(fs,opt("CPU"))}}
+function stopCam(){try{stream&&stream.getTracks().forEach(t=>t.stop())}catch(e){}stream=null}
+function read(now){
+  if(vid.readyState<2||vid.currentTime===S.lastVT)return undefined;S.lastVT=vid.currentTime;
+  let r;try{r=lm.detectForVideo(vid,now)}catch(e){return undefined}
+  const vw=vid.videoWidth,vh=vid.videoHeight,sc=Math.max(pv.width/vw,pv.height/vh),dw=vw*sc,dh=vh*sc,ox=(pv.width-dw)/2,oy=(pv.height-dh)/2;
+  pc.save();pc.translate(pv.width,0);pc.scale(-1,1);pc.drawImage(vid,ox,oy,dw,dh);
+  const f=r.faceLandmarks&&r.faceLandmarks[0];
+  if(f){pc.fillStyle="#ff3b30";[468,473].forEach(i=>{const p=f[i];if(!p)return;pc.beginPath();pc.arc(ox+p.x*dw,oy+p.y*dh,6,0,7);pc.fill()})}
+  pc.restore();
+  if(!f||!r.faceBlendshapes||!r.faceBlendshapes[0])return null;
+  const b={};r.faceBlendshapes[0].categories.forEach(c=>b[c.categoryName]=c.score);
+  const h=((b.eyeLookOutLeft||0)+(b.eyeLookInRight||0)-(b.eyeLookInLeft||0)-(b.eyeLookOutRight||0))/2;
+  const v=((b.eyeLookUpLeft||0)+(b.eyeLookUpRight||0)-(b.eyeLookDownLeft||0)-(b.eyeLookDownRight||0))/2;
+  const blink=((b.eyeBlinkLeft||0)+(b.eyeBlinkRight||0))/2;
+  let yaw=0,pitch=0;const m=r.facialTransformationMatrixes&&r.facialTransformationMatrixes[0]&&r.facialTransformationMatrixes[0].data;
+  if(m){yaw=Math.atan2(m[8],m[10])*57.3;pitch=Math.asin(Math.max(-1,Math.min(1,-m[9])))*57.3}
+  return {h,v,blink,yaw,pitch}}
+function judge(g){if(g===null)return "visage hors cadre";const k=SENS[sens],B=S.base;
+  if(g.blink>.6)return "yeux fermés";
+  const dy=g.yaw-B.yaw,dp=g.pitch-B.pitch;
+  if(Math.abs(dy)>k.h)return dy>0?"tête à gauche":"tête à droite";
+  if(Math.abs(dp)>k.h)return dp>0?"tête vers le bas":"tête vers le haut";
+  const dh=g.h-B.h,dv=g.v-B.v;
+  if(Math.abs(dh)>k.g)return dh>0?"regard à gauche":"regard à droite";
+  if(Math.abs(dv)>k.g)return dv>0?"regard vers le haut":"regard vers le bas";
+  return ""}
+
+/* ---------- le programme de révision ---------- */
+const QS=[["L'artiste ?","a"],["Le titre ?","t"],["La date ?","d"],["La technique ?","k"],["Le lieu ?","p"],["L'idée clé ?","i"]];
+const cartel=w=>[w.a,w.t,w.d,w.k,w.p].join(", ");
+const shuf=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+function recall(n,full,final){const w=W[n];if(full)return {k:"recall",n,q:"Le cartel entier ?",a:cartel(w),think:14,final};
+  const [q,f]=QS[Math.floor(Math.random()*QS.length)];return {k:"recall",n,q,a:w[f],think:7,final}}
+function plan(){ /* remplit la file quand elle est vide */
+  const P=S.P,left=S.total-S.el;
+  if(!P.final&&left<=Math.min(360,S.total*.2)){P.final=true;S.q.push({k:"note",q:"Rappel final",a:"Les 13 œuvres dans le désordre. Le cartel entier, à voix haute.",dur:6});shuf(W.map((_,i)=>i)).forEach(n=>S.q.push(recall(n,true,true)));S.q.push({k:"end"});return}
+  if(P.final){S.q.push({k:"end"});return}
+  if(P.next<W.length){const lot=[];for(let i=0;i<3&&P.next<W.length;i++)lot.push(P.next++);
+    lot.forEach(n=>S.q.push({k:"study",n,dur:22}));shuf(lot).forEach(n=>S.q.push(recall(n,false)));shuf(lot).forEach(n=>S.q.push(recall(n,true)));
+    const old=shuf([...Array(lot[0]).keys()]).slice(0,2);old.forEach(n=>S.q.push(recall(n,true)));return}
+  /* tout est vu : on tourne, les plus fragiles d'abord */
+  const sc=n=>S.st[n].ok-2*S.st[n].ko+Math.random();const order=W.map((_,i)=>i).filter(n=>n!==P.last).sort((a,b)=>sc(a)-sc(b)).slice(0,5);
+  shuf(order).forEach((n,i)=>S.q.push(recall(n,i%2===0)))}
+function show(c){S.c=c;S.ct=0;S.rev=false;const w=c.n!==undefined?W[c.n]:null;
+  $("pic").style.display=w?"":"none";if(w&&$("pic").dataset.f!==w.f){$("pic").dataset.f=w.f;$("pic").src=w.f}
+  $("btns").style.visibility="hidden";$("idea").textContent="";
+  if(c.k==="study"){$("tag").textContent="Étude · dis-le à voix haute";$("q").textContent=w.a+", "+w.t;$("ans").textContent=w.d+", "+w.k+", "+w.p;$("idea").textContent=w.i;c.dur=22}
+  else if(c.k==="recall"){$("tag").textContent=c.final?"Rappel final":"Rappel · réponds à voix haute";$("q").textContent=c.q;$("ans").textContent="";c.dur=c.think}
+  else{$("tag").textContent="";$("q").textContent=c.q;$("ans").textContent=c.a}}
+function reveal(){const c=S.c;S.rev=true;S.ct=0;c.dur=7;$("ans").textContent=c.a;$("btns").style.visibility="visible";beep(528,.12,.12);S.P.last=c.n}
+function mark(ok){const c=S.c;if(!c||c.k!=="recall"||!S.rev)return;const st=S.st[c.n];ok?st.ok++:st.ko++;
+  if(c.final){S.fin.push({n:c.n,ok})}else if(!ok){S.q.splice(Math.min(2,S.q.length),0,{k:"study",n:c.n,dur:14},recall(c.n,true))}
+  beep(ok?784:330,.1,.12);advance()}
+function advance(){if(!S.q.length)plan();const c=S.q.shift();if(c.k==="end"){finish();return}show(c)}
+$("bOk").onclick=()=>mark(true);$("bKo").onclick=()=>mark(false);
+
+async function start(useCam){
+  cam=useCam;$("go").disabled=true;$("msg").textContent="";
+  try{ctx=ctx||new(window.AudioContext||window.webkitAudioContext)();if(ctx.state==="suspended")await ctx.resume();beep(520,.12,.15)}catch(e){}
+  if(cam){try{
+    if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw new Error("nocam");
+    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"user",width:{ideal:640},height:{ideal:480}},audio:false});
+    vid.srcObject=stream;await vid.play();await load();
+  }catch(e){$("go").disabled=false;stopCam();
+    $("msg").textContent=e&&e.message==="nocam"?"Pas d'accès à la caméra ici. Ouvre le lien directement dans Safari.":
+      e&&(e.name==="NotAllowedError"||e.name==="SecurityError")?"Caméra refusée. Autorise-la pour ce site dans Safari, puis recommence.":
+      "Le suivi du regard n'a pas démarré ("+(e&&(e.name||e.message)||"erreur")+"). Tu peux lancer sans caméra.";return}}
+  $("msg").textContent="";$("menu").style.display="none";$("res").classList.remove("on");$("play").classList.add("on");pv.style.display=cam?"":"none";
+  try{navigator.wakeLock&&navigator.wakeLock.request("screen").then(l=>lock=l).catch(()=>{})}catch(e){}
+  S={t0:performance.now(),last:performance.now(),cal:[],base:cam?null:{},total:mins*60,el:0,q:[],c:null,ct:0,rev:false,P:{next:0,final:false,last:-1},
+     st:W.map(()=>({ok:0,ko:0})),fin:[],off:false,offSince:0,alerted:false,drops:[],streak:0,best:0,paused:false,lastVT:-1};
+  if(cam){$("pic").style.display="none";$("tag").textContent="Étalonnage";$("q").textContent="Regarde le centre de l'écran.";$("ans").textContent="Ne bouge pas pendant 6 secondes.";$("btns").style.visibility="hidden"}
+  else advance();
+  raf=requestAnimationFrame(tick)}
+function tick(now){
+  if(!S)return;const dt=Math.min(.25,(now-S.last)/1000);S.last=now;
+  if(S.paused){raf=requestAnimationFrame(tick);return}
+  let why="";
+  if(cam){const g=read(now);
+    if(!S.base){const t=(now-S.t0)/1000;if(g)S.cal.push(g);$("clock").textContent="étalonnage "+Math.max(0,Math.ceil(CAL-t))+" s";
+      if(t>=CAL){const c=S.cal.filter(x=>x.blink<.5);if(c.length<10){fail("Je ne vois pas bien ton visage. Rapproche-toi, éclaire ton visage, ou lance sans caméra.");return}
+        const md=k=>{const a=c.map(x=>x[k]).sort((p,q)=>p-q);return a[Math.floor(a.length/2)]};S.base={h:md("h"),v:md("v"),yaw:md("yaw"),pitch:md("pitch")};beep(660,.25,.2);advance()}
+      raf=requestAnimationFrame(tick);return}
+    if(g!==undefined)S.why=judge(g)}
+  why=S.why||"";
+  S.el+=dt;
+  if(why){if(!S.off){S.off=true;S.offT=0;S.alerted=false}S.offT+=dt;
+    const hold=why==="yeux fermés"?1.0:SENS[sens].hold;
+    if(!S.alerted&&S.offT>=hold){S.alerted=true;S.drops.push({t:S.el,why});S.best=Math.max(S.best,S.streak);S.streak=0;buzz();$("play").classList.add("off");
+      if(!S.rev){S.ct=0}}
+  }else{if(S.off){S.off=false;$("play").classList.remove("off")}S.streak+=dt;
+    const c=S.c;if(c){S.ct+=dt;
+      if(S.ct>=c.dur){if(c.k==="recall"&&!S.rev)reveal();else if(c.k==="recall"){mark(false)}else advance()}}}
+  if(!S)return;
+  const c=S.c;$("cfill").style.width=c?Math.min(100,S.ct/c.dur*100)+"%":"0";
+  const left=Math.max(0,S.total-S.el);$("clock").textContent=Math.floor(left/60)+":"+String(Math.floor(left%60)).padStart(2,"0")+" · "+S.drops.length+" décr.";$("bar").style.width=(S.el/S.total*100)+"%";
+  raf=requestAnimationFrame(tick)}
+function fail(m){cancelAnimationFrame(raf);S=null;stopCam();$("play").classList.remove("on","off");$("menu").style.display="";$("go").disabled=false;$("msg").textContent=m}
+function finish(early){cancelAnimationFrame(raf);const s=S;S=null;stopCam();try{lock&&lock.release()}catch(e){}
+  $("play").classList.remove("on","off");$("go").disabled=false;
+  if(!s||!s.c){$("menu").style.display="";return}
+  s.best=Math.max(s.best,s.streak);beep(528,.5,.2);
+  const fo=s.fin.filter(x=>x.ok).length,mm=x=>x>=60?Math.floor(x/60)+" min "+Math.round(x%60)+" s":Math.round(x)+" s";
+  $("r-title").textContent=early?"Bilan (arrêté à "+Math.round(s.el/60)+" min)":"Bilan de la séance";
+  $("k1").textContent=s.fin.length?fo+" / "+s.fin.length:"non fait";$("k2").textContent=s.drops.length;$("k3").textContent=mm(s.best);
+  const c=$("tl").getContext("2d"),NB=12,per=Math.max(1,s.el)/NB,cnt=Array(NB).fill(0);s.drops.forEach(d=>cnt[Math.min(NB-1,Math.floor(d.t/per))]++);const mx=Math.max(1,...cnt);
+  c.fillStyle="#12141f";c.fillRect(0,0,960,68);cnt.forEach((n,i)=>{c.fillStyle=n?"rgba(255,59,48,"+(.25+.75*n/mx)+")":"#2c6e55";c.fillRect(i*80+2,0,76,68)});
+  const dirs={};s.drops.forEach(d=>dirs[d.why]=(dirs[d.why]||0)+1);
+  const weak=W.map((w,n)=>({w,st:s.st[n]})).filter(x=>x.st.ko).sort((a,b)=>b.st.ko-a.st.ko).slice(0,5);
+  $("list").innerHTML=(Object.keys(dirs).length?"<li>Tes fuites : "+Object.keys(dirs).sort((a,b)=>dirs[b]-dirs[a]).map(k=>k+" ("+dirs[k]+")").join(", ")+"</li>":"<li>Aucun décrochage détecté.</li>")+
+    (weak.length?"<li>À retravailler : "+weak.map(x=>x.w.a+", "+x.w.t+" ("+x.st.ko+" ratés)").join(" ; ")+"</li>":"")+
+    (s.fin.filter(x=>!x.ok).length?"<li>Ratés au rappel final : "+s.fin.filter(x=>!x.ok).map(x=>W[x.n].a+", "+W[x.n].t).join(" ; ")+"</li>":"");
+  if(!early){let h=[];try{h=JSON.parse(localStorage.getItem("regard-tab-hist")||"[]")}catch(e){}h.unshift({d:new Date().toLocaleDateString("fr-FR"),f:fo+"/"+s.fin.length,n:s.drops.length,m:Math.round(s.el/60)});h=h.slice(0,12);try{localStorage.setItem("regard-tab-hist",JSON.stringify(h))}catch(e){}}
+  hist();$("menu").style.display="none";$("res").classList.add("on")}
+function hist(){let h=[];try{h=JSON.parse(localStorage.getItem("regard-tab-hist")||"[]")}catch(e){}$("hist").textContent=h.length?"Dernières séances : "+h.map(x=>x.d+" ("+x.m+" min) : "+x.f+", "+x.n+" décrochages").join(" · "):""}
+$("go").onclick=()=>start(true);$("goNo").onclick=()=>start(false);
+$("again").onclick=()=>{$("res").classList.remove("on");$("menu").style.display=""};
+$("stop").onclick=()=>{if(S)finish(true)};
+$("pause").onclick=()=>{if(!S)return;S.paused=!S.paused;$("pause").textContent=S.paused?"Reprendre":"Pause";$("play").classList.remove("off")};
+hist();
+window.__r={get S(){return S},mark,W,drop(why){S.why=why},fake(){cam=true;S.base={h:0,v:0,yaw:0,pitch:0}}};
+</script>
+</body>
+</html>
