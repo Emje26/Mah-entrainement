@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Le Tunnel · focus piloté par le regard</title>
+<style>
+:root{--bg:#03040a;--txt:#efe9dc;--mut:#9a97a8;--red:#ff3b30;--line:rgba(255,255,255,.16)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--txt);font:16px/1.5 -apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden}
+button{font:600 17px/1 inherit;min-height:52px;padding:0 26px;border-radius:999px;border:0;background:var(--red);color:#fff;cursor:pointer}
+button.g{background:#12141f;color:var(--txt);border:1px solid var(--line);font-weight:500;font-size:14px;min-height:40px;padding:0 16px}
+#menu{position:fixed;inset:0;overflow:auto;padding:26px 20px 30px;max-width:520px;margin:0 auto}
+h1{font:600 38px/1.05 Georgia,serif;margin:0 0 6px}
+.lead{color:var(--mut);margin:0 0 14px}
+li{margin:5px 0}
+.box{border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:0 0 14px;font-size:14.5px}
+.seg{display:flex;gap:6px;margin:6px 0 16px}
+.seg button{flex:1;background:#12141f;color:var(--mut);border:1px solid var(--line);font-size:14px;min-height:42px;padding:0 6px;font-weight:500}
+.seg button.on{background:#2a1211;color:#fff;border-color:var(--red)}
+#go{width:100%}
+#msg{color:#ffb4ae;font-size:14px;min-height:20px;margin-top:10px}
+#hist{color:var(--mut);font-size:13px;margin-top:10px}
+#play{position:fixed;inset:0;display:none;border:0 solid var(--red);transition:border-width .15s}
+#play.on{display:block}
+#play.off{border-width:10px}
+#dot{position:absolute;left:50%;top:44%;width:26px;height:26px;margin:-13px;border-radius:50%;background:var(--red)}
+#dot::after{content:"";position:absolute;inset:9px;border-radius:50%;background:#03040a}
+#info{position:absolute;left:0;right:0;top:56%;text-align:center;padding:0 24px}
+#big{font:600 22px/1.3 Georgia,serif;min-height:58px}
+#small{color:var(--mut);font-size:14px;margin-top:6px}
+#top{position:absolute;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:center;padding:14px 16px;color:var(--mut);font-size:14px}
+#bar{position:absolute;top:0;left:0;height:3px;width:0;background:var(--red)}
+#pv{position:absolute;right:12px;bottom:calc(14px + env(safe-area-inset-bottom,0px));width:132px;height:176px;border-radius:12px;border:1px solid var(--line);background:#000}
+#vid{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+#res{position:fixed;inset:0;display:none;overflow:auto;padding:26px 20px 30px;max-width:520px;margin:0 auto}
+#res.on{display:block}
+.kpi{display:flex;gap:8px;margin:12px 0}
+.kpi div{flex:1;border:1px solid var(--line);border-radius:14px;padding:12px 4px;text-align:center}
+.kpi b{display:block;font:600 30px/1.1 Georgia,serif}
+.kpi span{font-size:12px;color:var(--mut)}
+#tl{width:100%;height:34px;border-radius:8px;border:1px solid var(--line);display:block;margin:6px 0 4px}
+#list{font-size:14px;color:var(--mut);margin:10px 0 16px;padding-left:18px}
+.hap{position:absolute;left:-999px;top:0;opacity:0}
+
+#card{position:absolute;left:0;right:0;top:50px;bottom:0;display:flex;flex-direction:column;align-items:center;padding:0 16px calc(14px + env(safe-area-inset-bottom,0px))}
+#pic{max-width:100%;max-height:42vh;border-radius:10px;display:block;margin:0 auto}
+#tag{font-size:12px;letter-spacing:.24em;text-transform:uppercase;color:var(--red);margin:12px 0 4px;min-height:18px}
+#q{font:600 24px/1.25 Georgia,serif;text-align:center;min-height:32px}
+#ans{font:500 18px/1.4 Georgia,serif;text-align:center;color:#f4efe3;margin-top:8px;min-height:76px;max-width:460px}
+#idea{font-size:14px;color:var(--mut);text-align:center;margin-top:4px;font-style:italic}
+#cbar{width:100%;max-width:460px;height:4px;background:#1b1e2c;border-radius:2px;margin-top:auto;overflow:hidden}
+#cbar i{display:block;height:100%;width:0;background:var(--red)}
+#btns{display:flex;gap:10px;width:100%;max-width:460px;margin-top:10px;min-height:56px}
+#btns button{flex:1;min-height:56px}
+#bOk{background:#2c6e55}#bKo{background:#12141f;border:1px solid var(--line)}
+#pv{width:78px;height:104px;right:8px;top:54px;bottom:auto;opacity:.85}
+#pd{position:absolute;left:50%;width:30px;height:30px;margin-left:-15px;border-radius:50%;background:var(--red);z-index:4;display:none;transition:transform .25s}
+#pd.top{top:56px}#pd.bot{bottom:calc(8px + env(safe-area-inset-bottom,0px))}#pd.hit{background:#35c48a}#pd.pop{transform:scale(1.5)}
+#bg{position:absolute;inset:0;width:100%;height:100%;display:block}
+#card{z-index:2}#top{z-index:3}#pv{z-index:3}
+#hud{position:absolute;left:14px;top:54px;z-index:3;pointer-events:none}
+#mult{font:600 44px/1 Georgia,serif;color:#ffd27a;transition:transform .15s}
+#pts{font-size:13px;color:var(--mut);margin-top:2px}
+#pw{width:86px;height:5px;background:#1b1e2c;border-radius:3px;margin-top:6px;overflow:hidden}#pw i{display:block;height:100%;width:0;background:#ffd27a}
+#pic{transition:box-shadow .3s;max-height:36vh}
+#fx{margin-top:64px}
+#fx{display:flex;flex-direction:column;align-items:center;width:100%;will-change:filter}
+#alert{z-index:5;position:absolute;left:0;right:0;top:50px;text-align:center;font:600 20px/1.2 Georgia,serif;color:#fff;background:var(--red);padding:8px;display:none}
+#play.off #alert{display:block}
+</style>
+</head>
+<body>
+<section id="menu">
+  <h1>Le Tunnel</h1>
+  <p class="lead">Ton regard est le moteur. Tant que tes yeux tiennent l'écran, la puissance monte : le tunnel accélère, le son grimpe, le tableau grossit, les points se multiplient jusqu'à ×9. Tu décroches une seconde : tout s'effondre, le moteur cale, l'image se noie.</p>
+  <ul>
+    <li>Téléphone debout à 40 cm, visage éclairé, son à fond ou écouteurs. Étalonnage de 6 secondes.</li>
+    <li>Tu dis le cartel à voix haute, tu réponds avant l'affichage, tu touches « Je l'avais » ou « Raté ».</li>
+    <li>Bonne réponse : la puissance bondit et les points sont multipliés. Plus tu es haut, plus les questions vont vite.</li>
+    <li>Les 13 œuvres du chapitre perspective. À la fin : score, multiplicateur maximum, record à battre.</li>
+  </ul>
+  <div>Son du moteur</div>
+  <div class="seg" id="snd"><button data-v="1" class="on">Oui</button><button data-v="0">Non</button></div>
+  <div>Sensibilité du regard</div>
+  <div class="seg" id="sens"><button data-v="0">Souple</button><button data-v="1" class="on">Normale</button><button data-v="2">Stricte</button></div>
+  <div>Durée</div>
+  <div class="seg" id="dur"><button data-v="3">Test 3 min</button><button data-v="15">15 min</button><button data-v="30">30 min</button><button data-v="60" class="on">1 h</button></div>
+  <button id="go">Activer la caméra et commencer</button>
+  <button id="goNo" class="g" style="width:100%;margin-top:10px">Lancer sans caméra</button>
+  <p id="msg"></p>
+  <p id="hist"></p>
+  <p class="lead" style="font-size:13px">L'image de la caméra reste sur ton téléphone. Rien n'est enregistré ni envoyé.</p>
+</section>
+
+<section id="play">
+  <div id="bar"></div>
+  <div id="top"><button class="g" id="stop">Arrêter</button><span id="clock"></span><button class="g" id="pause">Pause</button></div>
+  <canvas id="bg"></canvas>
+  <div id="hud"><div id="mult">×1</div><div id="pts">0 pt</div><div id="pw"><i id="pwf"></i></div></div>
+  <div id="card">
+    <div id="fx"><img id="pic" alt="">
+    <div id="tag"></div><div id="q"></div><div id="ans"></div><div id="idea"></div></div>
+    <div id="cbar"><i id="cfill"></i></div>
+    <div id="btns"><button id="bOk">Je l'avais</button><button id="bKo">Raté</button></div>
+  </div>
+  <canvas id="pv" width="156" height="208"></canvas>
+  <video id="vid" playsinline muted autoplay></video>
+  <label class="hap" id="hapL"><input type="checkbox" switch id="hapI"></label>
+</section>
+
+<section id="res">
+  <h1 id="r-title">Bilan</h1>
+  <div class="kpi"><div><b id="k1">0</b><span>rappel final</span></div><div><b id="k2">0</b><span>décrochages</span></div><div><b id="k3">0</b><span>attention moyenne</span></div></div>
+  <canvas id="tl" width="960" height="68"></canvas>
+  <div style="font-size:12px;color:var(--mut)">Ton attention au fil de la séance, de gauche à droite. Vert et haut : net. Rouge et bas : décroché.</div>
+  <ul id="list"></ul>
+  <button id="again" style="width:100%">Retour au menu</button>
+</section>
+
+<script type="module">
+const CDN="https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
+const MODEL="https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task";
+const $=id=>document.getElementById(id);
+const W=[{"a": "Duccio", "t": "Maestà", "d": "1288 à 1300", "k": "tempera sur bois", "p": "Berne, Kunstmuseum", "i": "présenter et non représenter, fond d'or sacré", "f": "../tableaux/img/t01.jpg"}, {"a": "Van Eyck", "t": "Portrait dit des époux Arnolfini", "d": "1434", "k": "huile sur bois", "p": "Londres, National Gallery", "i": "perspective par tâtonnements, murs convergents", "f": "../tableaux/img/t04.jpg"}, {"a": "Brunelleschi", "t": "Coupole du Duomo", "d": "1420 à 1436", "k": "architecture", "p": "Florence, cathédrale", "i": "invente la perspective linéaire, point de vue unique", "f": "../tableaux/img/t05.jpg"}, {"a": "Masaccio", "t": "Sainte Trinité", "d": "1427", "k": "fresque", "p": "Florence, Santa Maria Novella", "i": "construction géométrique strictement monofocale", "f": "../tableaux/img/t06.jpg"}, {"a": "Piero della Francesca", "t": "La Flagellation du Christ", "d": "vers 1455", "k": "huile et tempera sur bois", "p": "Urbino, Musée national des Marches", "i": "lignes de fuite exemplaires, Nombre d'Or", "f": "../tableaux/img/t10.jpg"}, {"a": "Mantegna", "t": "Déploration du Christ mort", "d": "vers 1490", "k": "tempera sur bois", "p": "Milan, pinacothèque de Brera", "i": "points de vue originaux, raccourcis brutaux", "f": "../tableaux/img/t12.jpg"}, {"a": "Lorenzetti", "t": "Allégorie de la Paix", "d": "1338 à 1340", "k": "fresque", "p": "Sienne, Palais public", "i": "perspective expérimentale, pas de point de vue unifié", "f": "../tableaux/img/t02.jpg"}, {"a": "Robert Campin", "t": "Nativité", "d": "1425", "k": "huile sur bois", "p": "Dijon, musée des Beaux-Arts", "i": "primitif flamand, paysage plus convaincant que les intérieurs", "f": "../tableaux/img/t03.jpg"}, {"a": "Fra Filippo Lippi", "t": "Annonciation", "d": "1440 à 1442", "k": "fresque", "p": "Florence, église San Lorenzo", "i": "Annonciation, évolution de l'espace au Quattrocento", "f": "../tableaux/img/t07.jpg"}, {"a": "Fra Angelico", "t": "Annonciation", "d": "1442 à 1443", "k": "fresque", "p": "Florence, couvent de San Marco", "i": "Annonciation, évolution de l'espace au Quattrocento", "f": "../tableaux/img/t08.jpg"}, {"a": "Piero della Francesca", "t": "Annonciation", "d": "1452 à 1466", "k": "fresque", "p": "Arezzo, église San Francesco", "i": "maître absolu de la perspective linéaire, auteur d'un traité", "f": "../tableaux/img/t09.jpg"}, {"a": "Le Pérugin", "t": "La Remise des clés", "d": "1481 à 1482", "k": "fresque", "p": "Vatican, chapelle Sixtine", "i": "abstraction mathématique, idéalise le récit biblique", "f": "../tableaux/img/t11.jpg"}, {"a": "Francesco del Cossa", "t": "Annonciation", "d": "1469", "k": "tempera sur bois", "p": "Dresde, Gemäldegalerie", "i": "Daniel Arasse, On n'y voit rien, le regard de l'escargot", "f": "../tableaux/img/t13.jpg"}];
+const CAL=6,SENS=[{g:.36,h:22,hold:.8},{g:.28,h:17,hold:.5},{g:.2,h:12,hold:.35}];
+let snd=1,sens=1,mins=60,lm=null,stream=null,S=null,raf=0,ctx=null,lock=null,cam=true;
+const vid=$("vid"),pv=$("pv"),pc=pv.getContext("2d");
+const segs=(id,f)=>$(id).querySelectorAll("button").forEach(b=>b.onclick=()=>{f(+b.dataset.v);$(id).querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b))});
+segs("sens",v=>sens=v);segs("snd",v=>snd=v);segs("dur",v=>mins=v);
+function beep(f=880,d=.18,v=.25){if(!ctx)return;try{const n=ctx.currentTime,o=ctx.createOscillator(),g=ctx.createGain();o.type="sine";o.frequency.value=f;g.gain.setValueAtTime(0,n);g.gain.linearRampToValueAtTime(v,n+.01);g.gain.exponentialRampToValueAtTime(.0001,n+d);o.connect(g);g.connect(ctx.destination);o.start(n);o.stop(n+d+.05)}catch(e){}}
+function buzz(){try{navigator.vibrate&&navigator.vibrate([180,60,180])}catch(e){}try{$("hapL").click()}catch(e){}beep(880,.16);setTimeout(()=>beep(660,.2),170)}
+async function load(){if(lm)return;$("msg").textContent="Chargement du suivi du visage…";
+  const {FaceLandmarker,FilesetResolver}=await import(CDN+"/vision_bundle.mjs");const fs=await FilesetResolver.forVisionTasks(CDN+"/wasm");
+  const opt=d=>({baseOptions:{modelAssetPath:MODEL,delegate:d},runningMode:"VIDEO",numFaces:1,outputFaceBlendshapes:true,outputFacialTransformationMatrixes:true});
+  try{lm=await FaceLandmarker.createFromOptions(fs,opt("GPU"))}catch(e){lm=await FaceLandmarker.createFromOptions(fs,opt("CPU"))}}
+function stopCam(){try{stream&&stream.getTracks().forEach(t=>t.stop())}catch(e){}stream=null}
+function read(now){
+  if(vid.readyState<2||vid.currentTime===S.lastVT)return undefined;S.lastVT=vid.currentTime;
+  let r;try{r=lm.detectForVideo(vid,now)}catch(e){return undefined}
+  const vw=vid.videoWidth,vh=vid.videoHeight,sc=Math.max(pv.width/vw,pv.height/vh),dw=vw*sc,dh=vh*sc,ox=(pv.width-dw)/2,oy=(pv.height-dh)/2;
+  pc.save();pc.translate(pv.width,0);pc.scale(-1,1);pc.drawImage(vid,ox,oy,dw,dh);
+  const f=r.faceLandmarks&&r.faceLandmarks[0];
+  if(f){pc.fillStyle="#ff3b30";[468,473].forEach(i=>{const p=f[i];if(!p)return;pc.beginPath();pc.arc(ox+p.x*dw,oy+p.y*dh,6,0,7);pc.fill()})}
+  pc.restore();
+  if(!f||!r.faceBlendshapes||!r.faceBlendshapes[0])return null;
+  const b={};r.faceBlendshapes[0].categories.forEach(c=>b[c.categoryName]=c.score);
+  const h=((b.eyeLookOutLeft||0)+(b.eyeLookInRight||0)-(b.eyeLookInLeft||0)-(b.eyeLookOutRight||0))/2;
+  const v=((b.eyeLookUpLeft||0)+(b.eyeLookUpRight||0)-(b.eyeLookDownLeft||0)-(b.eyeLookDownRight||0))/2;
+  const blink=((b.eyeBlinkLeft||0)+(b.eyeBlinkRight||0))/2;
+  let yaw=0,pitch=0;const m=r.facialTransformationMatrixes&&r.facialTransformationMatrixes[0]&&r.facialTransformationMatrixes[0].data;
+  if(m){yaw=Math.atan2(m[8],m[10])*57.3;pitch=Math.asin(Math.max(-1,Math.min(1,-m[9])))*57.3}
+  return {h,v,blink,yaw,pitch}}
+function judge(g){if(g===null)return "visage hors cadre";const k=SENS[sens],B=S.base;
+  if(g.blink>.6)return "yeux fermés";
+  const dy=g.yaw-B.yaw,dp=g.pitch-B.pitch;
+  if(Math.abs(dy)>k.h)return dy>0?"tête à gauche":"tête à droite";
+  if(Math.abs(dp)>k.h)return dp>0?"tête vers le bas":"tête vers le haut";
+  const dh=g.h-B.h,dv=g.v-B.v;
+  if(Math.abs(dh)>k.g)return dh>0?"regard à gauche":"regard à droite";
+  if(Math.abs(dv)>k.g*1.25)return dv>0?"regard vers le haut":"regard vers le bas";
+  return ""}
+/* son continu : un souffle grave qui monte quand l'attention baisse, et s'éteint quand elle revient */
+let eng=null;
+function engStart(){if(!ctx||eng)return;try{const g=ctx.createGain();g.gain.value=0;const lp=ctx.createBiquadFilter();lp.type="lowpass";lp.frequency.value=500;lp.connect(g);g.connect(ctx.destination);
+  const os=[1,1.5,2.01].map((m,i)=>{const o=ctx.createOscillator(),og=ctx.createGain();o.type=i?"sine":"sawtooth";o.frequency.value=55*m;og.gain.value=i?.5:.35;o.connect(og);og.connect(lp);o.start();return [o,m]});
+  const lfo=ctx.createOscillator(),lg=ctx.createGain();lfo.frequency.value=1;lg.gain.value=0;lfo.connect(lg);lg.connect(g.gain);lfo.start();eng={g,lp,os,lfo,lg}}catch(e){}}
+function engSet(pow,A,on){if(!eng)return;const n=ctx.currentTime,f=55*Math.pow(2,pow*1.7),v=on?(.03+.1*pow)*A:0;
+  eng.os.forEach(([o,m])=>o.frequency.setTargetAtTime(f*m,n,.25));eng.g.gain.setTargetAtTime(v,n,.15);eng.lg.gain.setTargetAtTime(v*.45,n,.2);eng.lfo.frequency.setTargetAtTime(1+pow*7,n,.3);eng.lp.frequency.setTargetAtTime(400+2600*pow,n,.3)}
+function crash(){if(!ctx)return;try{const n=ctx.currentTime,o=ctx.createOscillator(),g=ctx.createGain();o.type="sawtooth";o.frequency.setValueAtTime(320,n);o.frequency.exponentialRampToValueAtTime(40,n+.7);g.gain.setValueAtTime(.16,n);g.gain.exponentialRampToValueAtTime(.0001,n+.75);o.connect(g);g.connect(ctx.destination);o.start(n);o.stop(n+.8)}catch(e){}}
+function rise(c){[0,4,7,12].slice(0,2+Math.min(2,Math.floor(c/3))).forEach((st,i)=>setTimeout(()=>beep(440*Math.pow(2,(st+c)/12),.12,.12),i*70))}
+const bg=$("bg"),bc=bg.getContext("2d");let bw=0,bh=0,bz=0;
+function sizeBg(){const d=Math.min(2,devicePixelRatio||1);bw=bg.clientWidth;bh=bg.clientHeight;bg.width=bw*d;bg.height=bh*d;bc.setTransform(d,0,0,d,0,0)}
+addEventListener("resize",()=>{if(S)sizeBg()});
+function drawBg(dt,pow,A){bz+=dt*(.12+1.5*pow)*(.15+.85*A);bc.fillStyle="#03040a";bc.fillRect(0,0,bw,bh);const cx=bw/2,cy=bh*.3,R=Math.hypot(bw,bh)*.8,hue=225-185*pow;
+  for(let i=0;i<16;i++){const u=((i/16+bz)%1),k=u*u;bc.beginPath();bc.ellipse(cx,cy,10+R*k,10+R*k*1.25,0,0,7);bc.strokeStyle="hsla("+hue+",85%,"+(55+15*pow)+"%,"+(u*(.1+.45*pow)*A).toFixed(3)+")";bc.lineWidth=1+3*k*(.3+pow);bc.stroke()}
+  if(pow>.02){for(let i=0;i<24;i++){const a=i/24*6.283+bz*.7,u=((i*.37+bz*1.7)%1),k=u*u;bc.beginPath();bc.moveTo(cx+Math.cos(a)*(20+R*k*.8),cy+Math.sin(a)*(20+R*k));bc.lineTo(cx+Math.cos(a)*(20+R*k*.8*1.12),cy+Math.sin(a)*(20+R*k*1.12));bc.strokeStyle="hsla("+hue+",90%,75%,"+(u*pow*A*.6).toFixed(3)+")";bc.lineWidth=1.5;bc.stroke()}}}
+let hum=null;
+function humStart(){if(!ctx||hum)return;try{const g=ctx.createGain();g.gain.value=0;g.connect(ctx.destination);[[138,1],[207,.5]].forEach(([f,v])=>{const o=ctx.createOscillator(),og=ctx.createGain();o.type="sine";o.frequency.value=f;og.gain.value=v;o.connect(og);og.connect(g);o.start()});hum=g}catch(e){}}
+function humSet(v){if(hum)try{hum.gain.setTargetAtTime(v,ctx.currentTime,.12)}catch(e){}}
+
+/* ---------- le programme de révision ---------- */
+const QS=[["L'artiste ?","a"],["Le titre ?","t"],["La date ?","d"],["La technique ?","k"],["Le lieu ?","p"],["L'idée clé ?","i"]];
+const cartel=w=>[w.a,w.t,w.d,w.k,w.p].join(", ");
+const shuf=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+function recall(n,full,final){const w=W[n];if(full)return {k:"recall",n,q:"Le cartel entier ?",a:cartel(w),think:14,final};
+  const [q,f]=QS[Math.floor(Math.random()*QS.length)];return {k:"recall",n,q,a:w[f],think:7,final}}
+function plan(){ /* remplit la file quand elle est vide */
+  const P=S.P,left=S.total-S.el;
+  if(!P.final&&S.total>=600&&left<=Math.min(360,S.total*.2)){P.final=true;S.q.push({k:"note",q:"Rappel final",a:"Les 13 œuvres dans le désordre. Le cartel entier, à voix haute.",dur:6});shuf(W.map((_,i)=>i)).forEach(n=>S.q.push(recall(n,true,true)));S.q.push({k:"end"});return}
+  if(P.final){S.q.push({k:"end"});return}
+  if(P.next<W.length){const lot=[];for(let i=0;i<3&&P.next<W.length;i++)lot.push(P.next++);
+    lot.forEach(n=>S.q.push({k:"study",n,dur:22}));shuf(lot).forEach(n=>S.q.push(recall(n,false)));shuf(lot).forEach(n=>S.q.push(recall(n,true)));
+    const old=shuf([...Array(lot[0]).keys()]).slice(0,2);old.forEach(n=>S.q.push(recall(n,true)));return}
+  /* tout est vu : on tourne, les plus fragiles d'abord */
+  const sc=n=>S.st[n].ok-2*S.st[n].ko+Math.random();const order=W.map((_,i)=>i).filter(n=>n!==P.last).sort((a,b)=>sc(a)-sc(b)).slice(0,5);
+  shuf(order).forEach((n,i)=>S.q.push(recall(n,i%2===0)))}
+function show(c){S.c=c;S.ct=0;S.rev=false;const w=c.n!==undefined?W[c.n]:null;
+  $("pic").style.display=w?"":"none";if(w&&$("pic").dataset.f!==w.f){$("pic").dataset.f=w.f;$("pic").src=w.f}
+  $("btns").style.visibility="hidden";$("idea").textContent="";
+  if(c.k==="study"){$("tag").textContent="Étude · dis-le à voix haute";$("q").textContent=w.a+", "+w.t;$("ans").textContent=w.d+", "+w.k+", "+w.p;$("idea").textContent=w.i;c.dur=22}
+  else if(c.k==="recall"){$("tag").textContent=c.final?"Rappel final":"Rappel · réponds à voix haute";$("q").textContent=c.q;$("ans").textContent="";c.dur=c.think*(1-.4*S.pow)}
+  else{$("tag").textContent="";$("q").textContent=c.q;$("ans").textContent=c.a}}
+function reveal(){const c=S.c;S.rev=true;S.ct=0;c.dur=7;$("ans").textContent=c.a;$("btns").style.visibility="visible";beep(528,.12,.12);S.P.last=c.n}
+function mark(ok){const c=S.c;if(!c||c.k!=="recall"||!S.rev)return;const st=S.st[c.n];ok?st.ok++:st.ko++;
+  if(c.final){S.fin.push({n:c.n,ok})}else if(!ok){S.q.splice(Math.min(2,S.q.length),0,{k:"study",n:c.n,dur:14},recall(c.n,true))}
+  if(ok){const cb=1+Math.floor(S.pow*8.001);S.score+=100*cb;S.pow=Math.min(1,S.pow+.09);rise(cb)}else{S.pow*=.65;beep(220,.18,.12)}$("pts").textContent=S.score.toLocaleString("fr-FR")+" pt";advance()}
+function advance(){if(S.total<600&&S.el>=S.total){finish();return}if(!S.q.length)plan();const c=S.q.shift();if(c.k==="end"){finish();return}show(c)}
+$("bOk").onclick=()=>mark(true);$("bKo").onclick=()=>mark(false);
+
+async function start(useCam){
+  cam=useCam;$("go").disabled=true;$("msg").textContent="";
+  try{ctx=ctx||new(window.AudioContext||window.webkitAudioContext)();if(ctx.state==="suspended")await ctx.resume();beep(520,.12,.15)}catch(e){}
+  if(cam){try{
+    if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw new Error("nocam");
+    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"user",width:{ideal:640},height:{ideal:480}},audio:false});
+    vid.srcObject=stream;await vid.play();await load();
+  }catch(e){$("go").disabled=false;stopCam();
+    $("msg").textContent=e&&e.message==="nocam"?"Pas d'accès à la caméra ici. Ouvre le lien directement dans Safari.":
+      e&&(e.name==="NotAllowedError"||e.name==="SecurityError")?"Caméra refusée. Autorise-la pour ce site dans Safari, puis recommence.":
+      "Le suivi du regard n'a pas démarré ("+(e&&(e.name||e.message)||"erreur")+"). Tu peux lancer sans caméra.";return}}
+  $("msg").textContent="";$("menu").style.display="none";$("res").classList.remove("on");$("play").classList.add("on");pv.style.display=cam?"":"none";
+  try{navigator.wakeLock&&navigator.wakeLock.request("screen").then(l=>lock=l).catch(()=>{})}catch(e){}
+  S={t0:performance.now(),last:performance.now(),cal:[],base:cam?null:{},total:mins*60,el:0,q:[],c:null,ct:0,rev:false,P:{next:0,final:false,last:-1},
+     st:W.map(()=>({ok:0,ko:0})),fin:[],pow:0,score:0,maxC:1,brk:0,A:1,shown:-1,offT:0,low:false,sumA:0,tr:[],lastS:0,lastWhy:"",drops:[],streak:0,best:0,paused:false,lastVT:-1};humStart();engStart();sizeBg();
+  if(cam){$("pic").style.display="none";$("tag").textContent="Étalonnage";$("q").textContent="Regarde le centre de l'écran.";$("ans").textContent="Ne bouge pas pendant 6 secondes.";$("btns").style.visibility="hidden"}
+  else advance();
+  raf=requestAnimationFrame(tick)}
+function tick(now){
+  if(!S)return;const dt=Math.min(.25,(now-S.last)/1000);S.last=now;
+  if(S.paused){humSet(0);if(eng)engSet(0,0,0);raf=requestAnimationFrame(tick);return}
+  if(cam){const g=read(now);
+    if(!S.base){const t=(now-S.t0)/1000;if(g&&t>.8)S.cal.push(g);$("clock").textContent="étalonnage "+Math.max(0,Math.ceil(CAL-t))+" s";
+      if(t>=CAL){const c=S.cal.filter(x=>x.blink<.5);if(c.length<10){fail("Je ne vois pas bien ton visage. Rapproche-toi, éclaire ton visage, ou lance sans caméra.");return}
+        const md=k=>{const a=c.map(x=>x[k]).sort((p,q)=>p-q);return a[Math.floor(a.length/2)]};S.base={h:md("h"),v:md("v"),yaw:md("yaw"),pitch:md("pitch")};beep(660,.25,.15);advance()}
+      raf=requestAnimationFrame(tick);return}
+    if(g!==undefined)S.why=judge(g)}
+  const why=S.why||"";S.el+=dt;
+  /* indice d'attention A, de 0 à 1 : il pilote la netteté, la lumière, le son et le temps de la carte */
+  if(why){S.offT+=dt;S.lastWhy=why;if(S.offT>[.5,.3,.15][sens])S.A=Math.max(0,S.A-dt*(why==="yeux fermés"?.9:[.8,1.1,1.6][sens]))}
+  else{S.offT=0;S.A=Math.min(1,S.A+dt*1.4)}
+  if(!S.low&&S.A<.45){S.low=true;S.drops.push({t:S.el,why:S.lastWhy||"réponse absente",d:0});S.best=Math.max(S.best,S.streak);S.streak=0}
+  if(S.low){S.drops[S.drops.length-1].d+=dt;if(S.A>.8)S.low=false}else S.streak+=dt;
+  if(S.low&&!S.brk){S.brk=1;if(S.pow>.08&&snd)crash();S.pow*=.2}if(!S.low)S.brk=0;
+  if(S.A>.8&&S.c&&S.c.k!=="note")S.pow=Math.min(1,S.pow+dt/75);
+  {const cb=1+Math.floor(S.pow*8.001);if(cb!==S.cb){S.cb=cb;S.maxC=Math.max(S.maxC,cb);$("mult").textContent="×"+cb;$("mult").style.transform="scale(1.35)";setTimeout(()=>$("mult").style.transform="",160)}
+   $("pwf").style.width=(S.pow*100).toFixed(1)+"%";engSet(S.pow,S.A,snd);drawBg(dt,S.pow,S.A);
+   $("pic").style.transform="scale("+(1+.05*S.pow).toFixed(3)+")";$("pic").style.boxShadow=S.pow>.3?"0 0 "+Math.round(40*S.pow)+"px rgba(255,210,122,"+(.6*S.pow).toFixed(2)+")":"none"}
+  S.sumA+=S.A*dt;if(S.el-S.lastS>=1){S.tr.push(S.A);S.lastS=S.el}
+  const A=S.A;if(Math.abs(A-S.shown)>.01||(A===1&&S.shown!==1)||(A===0&&S.shown!==0)){S.shown=A;
+    $("fx").style.filter=A>=.995?"none":"blur("+((1-A)*14).toFixed(1)+"px) brightness("+(.2+.8*A).toFixed(2)+")"}
+  humSet(snd?Math.pow(1-A,1.5)*.1:0);
+  const c=S.c;if(c){if(A>.6)S.ct+=dt;
+    if(S.ct>=c.dur){if(c.k==="recall"&&!S.rev)reveal();else if(c.k==="recall"){S.A=Math.min(S.A,.15);S.lastWhy="réponse absente";mark(false)}else advance()}}
+  if(!S)return;
+  const cc=S.c;$("cfill").style.width=cc?Math.min(100,S.ct/cc.dur*100)+"%":"0";
+  const left=Math.max(0,S.total-S.el);$("clock").textContent=Math.floor(left/60)+":"+String(Math.floor(left%60)).padStart(2,"0")+" · attention "+Math.round(S.sumA/Math.max(.01,S.el)*100)+" %";$("bar").style.width=(S.el/S.total*100)+"%";
+  raf=requestAnimationFrame(tick)}
+function fail(m){humSet(0);if(eng)engSet(0,0,0);$("fx").style.filter="none";cancelAnimationFrame(raf);S=null;stopCam();$("play").classList.remove("on","off");$("menu").style.display="";$("go").disabled=false;$("msg").textContent=m}
+function finish(early){humSet(0);if(eng)engSet(0,0,0);$("pic").style.transform="";$("pic").style.boxShadow="none";$("fx").style.filter="none";cancelAnimationFrame(raf);const s=S;S=null;stopCam();try{lock&&lock.release()}catch(e){}
+  $("play").classList.remove("on","off");$("go").disabled=false;
+  if(!s||!s.c){$("menu").style.display="";return}
+  s.best=Math.max(s.best,s.streak);beep(528,.5,.2);
+  const fo=s.fin.filter(x=>x.ok).length,mm=x=>x>=60?Math.floor(x/60)+" min "+Math.round(x%60)+" s":Math.round(x)+" s";
+  $("r-title").textContent=early?"Bilan (arrêté à "+Math.round(s.el/60)+" min)":"Bilan de la séance";
+  $("k1").textContent=s.fin.length?fo+" / "+s.fin.length:"non fait";$("k2").textContent=s.drops.length;$("k3").textContent=Math.round(s.sumA/Math.max(.01,s.el)*100)+" %";
+  const c=$("tl").getContext("2d"),NB=24,n=Math.max(1,s.tr.length);c.fillStyle="#12141f";c.fillRect(0,0,960,68);
+  for(let i=0;i<NB;i++){const a=s.tr.slice(Math.floor(i*n/NB),Math.max(Math.floor(i*n/NB)+1,Math.floor((i+1)*n/NB)));if(!a.length)continue;const m=a.reduce((x,y)=>x+y,0)/a.length;
+    c.fillStyle="rgb("+Math.round(255-(255-44)*m)+","+Math.round(59+(110-59)*m)+","+Math.round(48+(85-48)*m)+")";c.fillRect(i*40+1,68*(1-m)*.6,38,68)}
+  const dirs={};s.drops.forEach(d=>dirs[d.why]=(dirs[d.why]||0)+1);
+  const weak=W.map((w,n)=>({w,st:s.st[n]})).filter(x=>x.st.ko).sort((a,b)=>b.st.ko-a.st.ko).slice(0,5);
+  let rec=0;try{rec=+(localStorage.getItem("tunnel-rec")||0)}catch(e){}const isRec=!early&&s.score>rec;if(isRec){try{localStorage.setItem("tunnel-rec",s.score)}catch(e){}}
+  $("list").innerHTML="<li><b style=\"color:#ffd27a\">"+s.score.toLocaleString("fr-FR")+" points</b> · multiplicateur max ×"+s.maxC+(isRec?" · nouveau record":rec?" · record à battre : "+rec.toLocaleString("fr-FR"):"")+"</li><li>Temps flou : "+mm(s.drops.reduce((x,d)=>x+d.d,0))+" · plus longue tenue nette : "+mm(s.best)+"</li>"+(Object.keys(dirs).length?"<li>Tes fuites : "+Object.keys(dirs).sort((a,b)=>dirs[b]-dirs[a]).map(k=>k+" ("+dirs[k]+")").join(", ")+"</li>":"<li>Aucun décrochage détecté.</li>")+
+    (weak.length?"<li>À retravailler : "+weak.map(x=>x.w.a+", "+x.w.t+" ("+x.st.ko+" ratés)").join(" ; ")+"</li>":"")+
+    (s.fin.filter(x=>!x.ok).length?"<li>Ratés au rappel final : "+s.fin.filter(x=>!x.ok).map(x=>W[x.n].a+", "+W[x.n].t).join(" ; ")+"</li>":"");
+  if(!early){let h=[];try{h=JSON.parse(localStorage.getItem("tunnel-hist")||"[]")}catch(e){}h.unshift({d:new Date().toLocaleDateString("fr-FR"),f:fo+"/"+s.fin.length,n:s.drops.length+" décr., attention "+Math.round(s.sumA/Math.max(.01,s.el)*100)+" %",m:Math.round(s.el/60)});h=h.slice(0,12);try{localStorage.setItem("tunnel-hist",JSON.stringify(h))}catch(e){}}
+  hist();$("menu").style.display="none";$("res").classList.add("on")}
+function hist(){let h=[];try{h=JSON.parse(localStorage.getItem("tunnel-hist")||"[]")}catch(e){}$("hist").textContent=h.length?"Dernières séances : "+h.map(x=>x.d+" ("+x.m+" min) : "+x.f+", "+x.n).join(" · "):""}
+$("go").onclick=()=>start(true);$("goNo").onclick=()=>start(false);
+$("again").onclick=()=>{$("res").classList.remove("on");$("menu").style.display=""};
+$("stop").onclick=()=>{if(S)finish(true)};
+$("pause").onclick=()=>{if(!S)return;S.paused=!S.paused;$("pause").textContent=S.paused?"Reprendre":"Pause";$("play").classList.remove("off")};
+hist();
+window.__r={get S(){return S},mark,W,judge,drop(why){S.why=why}};
+</script>
+</body>
+</html>
