@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Regard · test de fixation 3 minutes</title>
+<style>
+:root{--bg:#03040a;--txt:#efe9dc;--mut:#9a97a8;--red:#ff3b30;--line:rgba(255,255,255,.16)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--txt);font:16px/1.5 -apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden}
+button{font:600 17px/1 inherit;min-height:52px;padding:0 26px;border-radius:999px;border:0;background:var(--red);color:#fff;cursor:pointer}
+button.g{background:#12141f;color:var(--txt);border:1px solid var(--line);font-weight:500;font-size:14px;min-height:40px;padding:0 16px}
+#menu{position:fixed;inset:0;overflow:auto;padding:26px 20px 30px;max-width:520px;margin:0 auto}
+h1{font:600 38px/1.05 Georgia,serif;margin:0 0 6px}
+.lead{color:var(--mut);margin:0 0 14px}
+li{margin:5px 0}
+.box{border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:0 0 14px;font-size:14.5px}
+.seg{display:flex;gap:6px;margin:6px 0 16px}
+.seg button{flex:1;background:#12141f;color:var(--mut);border:1px solid var(--line);font-size:14px;min-height:42px;padding:0 6px;font-weight:500}
+.seg button.on{background:#2a1211;color:#fff;border-color:var(--red)}
+#go{width:100%}
+#msg{color:#ffb4ae;font-size:14px;min-height:20px;margin-top:10px}
+#hist{color:var(--mut);font-size:13px;margin-top:10px}
+#play{position:fixed;inset:0;display:none;border:0 solid var(--red);transition:border-width .15s}
+#play.on{display:block}
+#play.off{border-width:10px}
+#dot{position:absolute;left:50%;top:44%;width:26px;height:26px;margin:-13px;border-radius:50%;background:var(--red)}
+#dot::after{content:"";position:absolute;inset:9px;border-radius:50%;background:#03040a}
+#info{position:absolute;left:0;right:0;top:56%;text-align:center;padding:0 24px}
+#big{font:600 22px/1.3 Georgia,serif;min-height:58px}
+#small{color:var(--mut);font-size:14px;margin-top:6px}
+#top{position:absolute;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:center;padding:14px 16px;color:var(--mut);font-size:14px}
+#bar{position:absolute;top:0;left:0;height:3px;width:0;background:var(--red)}
+#pv{position:absolute;right:12px;bottom:calc(14px + env(safe-area-inset-bottom,0px));width:132px;height:176px;border-radius:12px;border:1px solid var(--line);background:#000}
+#vid{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+#res{position:fixed;inset:0;display:none;overflow:auto;padding:26px 20px 30px;max-width:520px;margin:0 auto}
+#res.on{display:block}
+.kpi{display:flex;gap:8px;margin:12px 0}
+.kpi div{flex:1;border:1px solid var(--line);border-radius:14px;padding:12px 4px;text-align:center}
+.kpi b{display:block;font:600 30px/1.1 Georgia,serif}
+.kpi span{font-size:12px;color:var(--mut)}
+#tl{width:100%;height:34px;border-radius:8px;border:1px solid var(--line);display:block;margin:6px 0 4px}
+#list{font-size:14px;color:var(--mut);margin:10px 0 16px;padding-left:18px}
+.hap{position:absolute;left:-999px;top:0;opacity:0}
+</style>
+</head>
+<body>
+<section id="menu">
+  <h1>Regard</h1>
+  <p class="lead">Test de fixation : 3 minutes, les yeux sur le point rouge. Chaque fois que ton regard décroche, le téléphone te le signale.</p>
+  <ul>
+    <li>Pose le téléphone debout, à hauteur du visage, à 40 ou 50 cm. Visage bien éclairé.</li>
+    <li>Les 6 premières secondes servent à l'étalonnage : regarde le point sans bouger.</li>
+    <li>En bas à droite, tu vois la caméra avec des points rouges sur tes yeux : c'est ce que la page suit.</li>
+  </ul>
+  <div class="box"><b>Signal.</b> Son court + bord rouge à chaque décrochage. La vibration marche sur Android. Sur iPhone, Safari n'autorise pas les pages web à faire vibrer : la page tente quand même un petit retour haptique, sans garantie. Mets le son.</div>
+  <div class="box"><b>Ce que ça détecte.</b> Regard qui quitte le point, tête qui tourne, yeux fermés plus d'une seconde, visage sorti du cadre. Si tu pars dans tes pensées en gardant les yeux parfaitement fixes sur le point, la caméra ne peut pas le voir.</div>
+  <div>Sensibilité</div>
+  <div class="seg" id="sens"><button data-v="0">Souple</button><button data-v="1" class="on">Normale</button><button data-v="2">Stricte</button></div>
+  <button id="go">Activer la caméra et commencer</button>
+  <p id="msg"></p>
+  <p id="hist"></p>
+  <p class="lead" style="font-size:13px">L'image de la caméra reste sur ton téléphone. Rien n'est enregistré ni envoyé, seuls les chiffres du bilan sont gardés ici.</p>
+</section>
+
+<section id="play">
+  <div id="bar"></div>
+  <div id="top"><button class="g" id="stop">Arrêter</button><span id="clock"></span></div>
+  <div id="dot"></div>
+  <div id="info"><div id="big"></div><div id="small"></div></div>
+  <canvas id="pv" width="264" height="352"></canvas>
+  <video id="vid" playsinline muted autoplay></video>
+  <label class="hap" id="hapL"><input type="checkbox" switch id="hapI"></label>
+</section>
+
+<section id="res">
+  <h1 id="r-title">Bilan</h1>
+  <div class="kpi"><div><b id="k1">0</b><span>décrochages</span></div><div><b id="k2">0 s</b><span>hors du point</span></div><div><b id="k3">0 s</b><span>plus longue tenue</span></div></div>
+  <canvas id="tl" width="960" height="68"></canvas>
+  <div style="font-size:12px;color:var(--mut)">Les 3 minutes, de gauche à droite. Rouge : regard parti.</div>
+  <ul id="list"></ul>
+  <button id="again" style="width:100%">Refaire le test</button>
+  <p class="lead" style="margin-top:14px;font-size:14px" id="r-note"></p>
+</section>
+
+<script type="module">
+const CDN="https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
+const MODEL="https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task";
+const $=id=>document.getElementById(id);
+const DUR=180,CAL=6;
+const SENS=[{g:.34,h:20,hold:1.0},{g:.26,h:15,hold:.7},{g:.19,h:11,hold:.5}];
+let sens=1,lm=null,stream=null,S=null,raf=0,ctx=null,lock=null;
+const vid=$("vid"),pv=$("pv"),pc=pv.getContext("2d");
+
+$("sens").querySelectorAll("button").forEach(b=>b.onclick=()=>{sens=+b.dataset.v;$("sens").querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b))});
+
+function beep(f=880,d=.18,v=.25){if(!ctx)return;try{const n=ctx.currentTime,o=ctx.createOscillator(),g=ctx.createGain();o.type="sine";o.frequency.value=f;g.gain.setValueAtTime(0,n);g.gain.linearRampToValueAtTime(v,n+.01);g.gain.exponentialRampToValueAtTime(.0001,n+d);o.connect(g);g.connect(ctx.destination);o.start(n);o.stop(n+d+.05)}catch(e){}}
+function buzz(){try{navigator.vibrate&&navigator.vibrate([180,60,180])}catch(e){}try{$("hapL").click()}catch(e){}beep(880,.16);setTimeout(()=>beep(660,.2),170)}
+
+async function load(){
+  if(lm)return;
+  $("msg").textContent="Chargement du suivi du visage…";
+  const {FaceLandmarker,FilesetResolver}=await import(CDN+"/vision_bundle.mjs");
+  const fs=await FilesetResolver.forVisionTasks(CDN+"/wasm");
+  const opt=d=>({baseOptions:{modelAssetPath:MODEL,delegate:d},runningMode:"VIDEO",numFaces:1,outputFaceBlendshapes:true,outputFacialTransformationMatrixes:true});
+  try{lm=await FaceLandmarker.createFromOptions(fs,opt("GPU"))}catch(e){lm=await FaceLandmarker.createFromOptions(fs,opt("CPU"))}
+}
+async function start(){
+  $("go").disabled=true;$("msg").textContent="";
+  try{ctx=ctx||new(window.AudioContext||window.webkitAudioContext)();if(ctx.state==="suspended")await ctx.resume();beep(520,.12,.15)}catch(e){}
+  try{
+    if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw new Error("nocam");
+    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"user",width:{ideal:640},height:{ideal:480}},audio:false});
+    vid.srcObject=stream;await vid.play();
+    await load();
+  }catch(e){
+    $("go").disabled=false;stopCam();
+    $("msg").textContent=e&&e.message==="nocam"?"Cette page n'a pas accès à la caméra ici. Ouvre le lien directement dans Safari.":
+      e&&(e.name==="NotAllowedError"||e.name==="SecurityError")?"Caméra refusée. Autorise-la pour ce site dans Safari (aA, Réglages du site web, Caméra), puis recommence.":
+      "Impossible de démarrer ("+(e&&(e.name||e.message)||"erreur")+"). Vérifie la connexion et recharge la page.";
+    return}
+  $("msg").textContent="";$("menu").style.display="none";$("res").classList.remove("on");$("play").classList.add("on");
+  try{navigator.wakeLock&&navigator.wakeLock.request("screen").then(l=>lock=l).catch(()=>{})}catch(e){}
+  S={t0:performance.now(),cal:[],base:null,off:false,offSince:0,alerted:false,ev:[],cur:null,offTotal:0,streak:0,best:0,lastOn:null,lastT:0,lastVT:-1,noFace:0};
+  $("big").textContent="Regarde le point. Ne bouge pas.";$("small").textContent="Étalonnage…";
+  raf=requestAnimationFrame(tick)}
+function stopCam(){try{stream&&stream.getTracks().forEach(t=>t.stop())}catch(e){}stream=null}
+
+function read(now){
+  if(vid.readyState<2||vid.currentTime===S.lastVT)return undefined;S.lastVT=vid.currentTime;
+  let r;try{r=lm.detectForVideo(vid,now)}catch(e){return undefined}
+  const vw=vid.videoWidth,vh=vid.videoHeight,sc=Math.max(pv.width/vw,pv.height/vh),dw=vw*sc,dh=vh*sc,ox=(pv.width-dw)/2,oy=(pv.height-dh)/2;
+  pc.save();pc.translate(pv.width,0);pc.scale(-1,1);pc.drawImage(vid,ox,oy,dw,dh);
+  const f=r.faceLandmarks&&r.faceLandmarks[0];
+  if(f){pc.fillStyle="#ff3b30";[468,473,33,133,362,263].forEach((i,k)=>{const p=f[i];if(!p)return;pc.beginPath();pc.arc(ox+p.x*dw,oy+p.y*dh,k<2?7:3.5,0,7);pc.fill()})}
+  pc.restore();
+  if(!f||!r.faceBlendshapes||!r.faceBlendshapes[0])return null;
+  const b={};r.faceBlendshapes[0].categories.forEach(c=>b[c.categoryName]=c.score);
+  const h=((b.eyeLookOutLeft||0)+(b.eyeLookInRight||0)-(b.eyeLookInLeft||0)-(b.eyeLookOutRight||0))/2;
+  const v=((b.eyeLookUpLeft||0)+(b.eyeLookUpRight||0)-(b.eyeLookDownLeft||0)-(b.eyeLookDownRight||0))/2;
+  const blink=((b.eyeBlinkLeft||0)+(b.eyeBlinkRight||0))/2;
+  let yaw=0,pitch=0;const m=r.facialTransformationMatrixes&&r.facialTransformationMatrixes[0]&&r.facialTransformationMatrixes[0].data;
+  if(m){yaw=Math.atan2(m[8],m[10])*57.3;pitch=Math.asin(Math.max(-1,Math.min(1,-m[9])))*57.3}
+  return {h,v,blink,yaw,pitch}}
+function judge(g){ /* renvoie "" si le regard tient, sinon la raison */
+  if(g===null)return "visage hors cadre";
+  const k=SENS[sens],B=S.base;
+  if(g.blink>.6)return "yeux fermés";
+  const dy=g.yaw-B.yaw,dp=g.pitch-B.pitch;
+  if(Math.abs(dy)>k.h)return dy>0?"tête tournée à gauche":"tête tournée à droite";
+  if(Math.abs(dp)>k.h)return dp>0?"tête vers le bas":"tête vers le haut";
+  const dh=g.h-B.h,dv=g.v-B.v;
+  if(Math.abs(dh)>k.g)return dh>0?"regard à gauche":"regard à droite";
+  if(Math.abs(dv)>k.g)return dv>0?"regard vers le haut":"regard vers le bas";
+  return ""}
+function tick(now){
+  if(!S)return;const t=(now-S.t0)/1000;
+  const g=read(now);
+  if(t<CAL){if(g)S.cal.push(g);$("clock").textContent="étalonnage "+Math.ceil(CAL-t)+" s"}
+  else{
+    if(!S.base){
+      const c=S.cal.filter(x=>x.blink<.5);
+      if(c.length<10){fail("Je ne vois pas bien ton visage. Rapproche-toi, éclaire ton visage et recommence.");return}
+      const md=k=>{const a=c.map(x=>x[k]).sort((p,q)=>p-q);return a[Math.floor(a.length/2)]};
+      S.base={h:md("h"),v:md("v"),yaw:md("yaw"),pitch:md("pitch")};S.t1=now;S.lastOn=0;beep(660,.25,.2);
+      $("big").textContent="Fixe le point.";$("small").textContent="3 minutes. Rien d'autre."}
+    const tt=(now-S.t1)/1000;
+    if(tt>=DUR){finish();return}
+    if(g!==undefined){
+      const why=judge(g);
+      if(why){
+        if(!S.off){S.off=true;S.offSince=tt;S.why=why;S.alerted=false}
+        if(!S.alerted&&tt-S.offSince>=SENS[sens].hold){S.alerted=true;S.cur={t:S.offSince,why:S.why,d:0};S.ev.push(S.cur);
+          S.best=Math.max(S.best,S.offSince-S.lastOn);buzz();$("play").classList.add("off");$("big").textContent="Reviens au point.";$("small").textContent=S.why}
+      }else if(S.off){
+        if(S.alerted){S.cur.d=tt-S.cur.t;S.offTotal+=S.cur.d;S.cur=null;S.lastOn=tt;$("play").classList.remove("off");$("big").textContent="Fixe le point.";$("small").textContent=S.ev.length+(S.ev.length>1?" décrochages":" décrochage")}
+        S.off=false}
+    }
+    const left=Math.max(0,DUR-tt);$("clock").textContent=Math.floor(left/60)+":"+String(Math.floor(left%60)).padStart(2,"0");$("bar").style.width=(tt/DUR*100)+"%";S.tt=tt}
+  raf=requestAnimationFrame(tick)}
+function fail(m){cancelAnimationFrame(raf);S=null;stopCam();$("play").classList.remove("on","off");$("menu").style.display="";$("go").disabled=false;$("msg").textContent=m}
+function finish(early){
+  cancelAnimationFrame(raf);const s=S;S=null;stopCam();try{lock&&lock.release()}catch(e){}
+  $("play").classList.remove("on","off");
+  if(!s.base){$("menu").style.display="";$("go").disabled=false;return}
+  const end=Math.min(DUR,s.tt||0);
+  if(s.cur){s.cur.d=end-s.cur.t;s.offTotal+=s.cur.d}else s.best=Math.max(s.best,end-s.lastOn);
+  beep(528,.5,.2);
+  $("r-title").textContent=early?"Bilan (arrêté à "+Math.round(end)+" s)":"Bilan des 3 minutes";
+  $("k1").textContent=s.ev.length;$("k2").textContent=Math.round(s.offTotal)+" s";$("k3").textContent=Math.round(s.best)+" s";
+  const c=$("tl").getContext("2d");c.fillStyle="#12141f";c.fillRect(0,0,960,68);c.fillStyle="#2c6e55";c.fillRect(0,0,960*end/DUR,68);c.fillStyle="#ff3b30";
+  s.ev.forEach(e=>c.fillRect(960*e.t/DUR,0,Math.max(3,960*e.d/DUR),68));
+  $("list").innerHTML=s.ev.length?s.ev.map(e=>"<li>à "+Math.floor(e.t/60)+":"+String(Math.floor(e.t%60)).padStart(2,"0")+" · "+e.why+" · "+e.d.toFixed(1)+" s</li>").join(""):"<li>Aucun décrochage détecté.</li>";
+  const dirs={};s.ev.forEach(e=>dirs[e.why]=(dirs[e.why]||0)+1);const top=Object.keys(dirs).sort((a,b)=>dirs[b]-dirs[a])[0];
+  $("r-note").textContent=s.ev.length?"Ta fuite la plus fréquente : "+top+" ("+dirs[top]+" fois). Si la page sonne alors que tu regardes bien le point, passe en sensibilité Souple.":"Si tu as décroché sans que la page le voie, passe en sensibilité Stricte.";
+  if(!early){let h=[];try{h=JSON.parse(localStorage.getItem("regard-hist")||"[]")}catch(e){}h.unshift({d:new Date().toLocaleDateString("fr-FR"),n:s.ev.length,o:Math.round(s.offTotal)});h=h.slice(0,12);try{localStorage.setItem("regard-hist",JSON.stringify(h))}catch(e){}}
+  hist();$("res").classList.add("on");$("go").disabled=false}
+function hist(){let h=[];try{h=JSON.parse(localStorage.getItem("regard-hist")||"[]")}catch(e){}$("hist").textContent=h.length?"Derniers tests : "+h.map(x=>x.d+" : "+x.n+" décrochages, "+x.o+" s").join(" · "):""}
+$("go").onclick=start;$("again").onclick=start;
+$("stop").onclick=()=>{if(S)finish(true)};
+hist();
+window.__r={judge,SENS,set S(v){S=v},get S(){return S},finish,buzz};
+</script>
+</body>
+</html>
