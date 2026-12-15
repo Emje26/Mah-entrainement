@@ -194,7 +194,7 @@ function finish(early){
   const dirs={};s.ev.forEach(e=>dirs[e.why]=(dirs[e.why]||0)+1);const top=Object.keys(dirs).sort((a,b)=>dirs[b]-dirs[a])[0];
   $("r-note").textContent=s.ev.length?"Ta fuite la plus fréquente : "+top+" ("+dirs[top]+" fois). Si la page sonne alors que tu regardes bien le point, passe en sensibilité Souple.":"Si tu as décroché sans que la page le voie, passe en sensibilité Stricte.";
   if(!early){let h=[];try{h=JSON.parse(localStorage.getItem("regard-hist")||"[]")}catch(e){}h.unshift({d:new Date().toLocaleDateString("fr-FR"),n:s.ev.length,o:Math.round(s.offTotal)});h=h.slice(0,12);try{localStorage.setItem("regard-hist",JSON.stringify(h))}catch(e){}}
-  hist();$("res").classList.add("on");$("go").disabled=false}
+  hist();$("menu").style.display="none";$("res").classList.add("on");$("go").disabled=false}
 function hist(){let h=[];try{h=JSON.parse(localStorage.getItem("regard-hist")||"[]")}catch(e){}$("hist").textContent=h.length?"Derniers tests : "+h.map(x=>x.d+" : "+x.n+" décrochages, "+x.o+" s").join(" · "):""}
 $("go").onclick=start;$("again").onclick=start;
 $("stop").onclick=()=>{if(S)finish(true)};
