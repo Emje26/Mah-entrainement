@@ -60,16 +60,16 @@ at(29, "Si c'est trop fort : respire par le nez, et reste allongé.")
 tl.t = 40
 # trois styles de souffle : circulaire (connecté, par la bouche), souffle de feu (expirations sèches), triple souffle (ventre, poitrine, lâche)
 VAGUES = [
- dict(nom="Première vague. Le souffle circulaire.", nb=30, cyc=3.0, fin=.56, hold=45, a=("Inspire.", "Lâche."),
-      mid=["La bouche ouverte. Le ventre, puis la poitrine. Sans pause.", "Dix. Plus ample.", "Les mains fourmillent, la tête tourne. C'est le chemin."],
+ dict(nom="Première vague. Le souffle circulaire.", nb=40, cyc=2.4, fin=.56, hold=60, a=("Inspire.", "Lâche."),
+      mid=["La bouche ouverte. Le ventre, puis la poitrine. Sans pause.", "Plus ample. Plus fort.", "Les mains fourmillent, la tête tourne. C'est le chemin."],
       deep=["Rien à faire. Ton corps fourmille. Laisse-le.", "Le silence est dedans.", "Reprends de l'air seulement si tu en as besoin."],
       rec="Respire comme ça vient. Sens la chaleur."),
- dict(nom="Deuxième vague. Le souffle de feu.", nb=60, cyc=1.5, fin=.5, hold=60, a=("Expire sec.", None),
-      mid=["Par le nez. Des expirations sèches, le ventre claque. L'inspire se fait toute seule.", "Vingt. Tiens le rythme de la boule.", "Quarante. La chaleur monte. Ne lâche pas."],
+ dict(nom="Deuxième vague. Le souffle de feu.", nb=90, cyc=1.1, fin=.5, hold=75, a=("Expire sec.", None),
+      mid=["Par le nez. Des expirations sèches, le ventre claque. L'inspire se fait toute seule.", "Tiens le rythme. Plus sec.", "La chaleur monte. Ne lâche pas."],
       deep=["Tu descends plus bas que la première fois.", "Ton corps est loin. Lourd. Chaud.", "Il n'y a plus que ma voix, et ce silence.", "Reste. Tu as tout le temps."],
       rec="Respire doucement. Tu es déjà ailleurs."),
- dict(nom="Dernière vague. Le triple souffle.", nb=34, cyc=3.2, fin=.62, hold=75, a=("Ventre. Poitrine.", "Lâche."),
-      mid=["Deux inspirations, une par le ventre, une par la poitrine. Puis tu lâches tout, bouche ouverte.", "Douze. Remplis-toi jusqu'en haut.", "Tu es dedans. Donne tout."],
+ dict(nom="Dernière vague. Le triple souffle.", nb=40, cyc=2.8, fin=.62, hold=90, a=("Ventre, poitrine, lâche.", None),
+      mid=["Deux inspirations, une par le ventre, une par la poitrine. Puis tu lâches tout, bouche ouverte.", "Remplis-toi jusqu'en haut.", "Tu es dedans. Donne tout."],
       deep=["C'est la porte. Laisse-toi tomber dedans.", "Plus de bords. Plus de poids.", "Ton esprit est grand ouvert.", "Tout ce qui va entrer va rester.", "Encore un peu. Tu flottes."],
       rec="Ne respire presque plus. Tu n'en as plus besoin."),
 ]
@@ -79,15 +79,17 @@ for n, V in enumerate(VAGUES):
     d0 = at(tl.t, V["nom"]); tl.t += d0 + .8
     t = tl.t; i_ = cyc * V["fin"]
     SEG.append({"t0": round(t, 2), "mode": "charge", "in": round(i_, 3), "out": round(cyc - i_, 3), "from": round(t, 2)})
-    k0 = 2 if cyc > 2 else 4
+    k0 = 2 if (cyc > 2 and V["a"][1]) else 4
     for k in range(k0):
-        if cyc > 2:
+        if cyc > 2 and V["a"][1]:
             at(t + k * cyc, V["a"][0]); at(t + k * cyc + i_, V["a"][1])
+        elif cyc > 2:
+            if k % 2 == 0: at(t + k * cyc, V["a"][0])
         elif k % 2 == 0: at(t + k * cyc + i_, V["a"][0])
     at(t + (k0 + 1) * cyc, V["mid"][0])
     at(t + round(nb * .36) * cyc, V["mid"][1])
     at(t + round(nb * .64) * cyc, V["mid"][2])
-    at(t + (nb - (6 if cyc > 2 else 11)) * cyc, "Encore cinq." if cyc > 2 else "Encore dix.")
+    at(t + (nb - (6 if cyc > 2 else 11)) * cyc - (0 if cyc > 2 else .3), "Encore cinq." if cyc > 2 else "Encore dix.")
     at(t + (nb - 1) * cyc, "Dernier souffle. Le plus grand.") if cyc > 2 else at(t + (nb - 3) * cyc, "Trois derniers.")
     te = t + nb * cyc
     SEG.append({"t0": round(te, 2), "mode": "point"})
@@ -100,7 +102,7 @@ for n, V in enumerate(VAGUES):
     tr = tf + 15
     SEG.append({"t0": round(tr, 2), "mode": "souffle", "in": 4, "out": 6})
     at(tr + 4, V["rec"])
-    tl.t = tr + (16 if n < 2 else 10)
+    tl.t = tr + (12 if n < 2 else 8)
 T_SOUFFLE = tl.t
 
 # ---------- 2. la descente : tu y es déjà ----------
