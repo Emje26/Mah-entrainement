@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Regard · tableaux 1 h</title>
+<title>Regard · tableaux, netteté pilotée par l'attention</title>
 <style>
 :root{--bg:#03040a;--txt:#efe9dc;--mut:#9a97a8;--red:#ff3b30;--line:rgba(255,255,255,.16)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -57,7 +57,7 @@ li{margin:5px 0}
 #pv{width:78px;height:104px;right:8px;top:54px;bottom:auto;opacity:.85}
 #pd{position:absolute;left:50%;width:30px;height:30px;margin-left:-15px;border-radius:50%;background:var(--red);z-index:4;display:none;transition:transform .25s}
 #pd.top{top:56px}#pd.bot{bottom:calc(8px + env(safe-area-inset-bottom,0px))}#pd.hit{background:#35c48a}#pd.pop{transform:scale(1.5)}
-#btns{margin-bottom:44px}
+#fx{display:flex;flex-direction:column;align-items:center;width:100%;will-change:filter}
 #alert{z-index:5;position:absolute;left:0;right:0;top:50px;text-align:center;font:600 20px/1.2 Georgia,serif;color:#fff;background:var(--red);padding:8px;display:none}
 #play.off #alert{display:block}
 </style>
@@ -65,15 +65,16 @@ li{margin:5px 0}
 <body>
 <section id="menu">
   <h1>Regard · tableaux</h1>
-  <p class="lead">1 heure de révision des 13 œuvres du chapitre perspective. La caméra suit tes yeux : au moindre décrochage, signal, et la carte en cours repart de zéro.</p>
+  <p class="lead">Révision des 13 œuvres du chapitre perspective. La caméra suit ton regard, et c'est le tableau lui-même qui te ramène : dès que tu décroches, il devient flou et sombre. Dès que tu reviens, il redevient net.</p>
   <ul>
-    <li>Téléphone debout, à hauteur du visage, à 30 ou 40 cm, visage éclairé. Étalonnage de 11 secondes : le centre, puis le point rouge en haut, puis en bas.</li>
-    <li><b>La sonde d'attention</b> : pendant que tu travailles, un point rouge saute sans prévenir en haut ou en bas de l'écran. Tes yeux doivent aller le toucher en moins d'une seconde et demie. Si tu étais dans tes pensées, tu le rates : bruit, et la carte repart.</li>
-    <li><b>Étude</b> : le tableau et son cartel. Tu le dis à voix haute.</li>
-    <li><b>Rappel</b> : le tableau seul et une question. Tu réponds à voix haute avant que la réponse s'affiche, puis tu touches « Je l'avais » ou « Raté ».</li>
-    <li>D'abord le noyau de 6, puis les 7 autres, par lots de 3. Les ratés reviennent plus souvent. Les 6 dernières minutes : les 13 dans le désordre, avec score.</li>
+    <li>Téléphone debout, à hauteur du visage, à 40 cm environ, visage éclairé. Étalonnage de 6 secondes au début.</li>
+    <li>Rien à surveiller : pas de point à suivre, pas d'alarme. Tu regardes, tu dis à voix haute, tu réponds.</li>
+    <li>Le temps d'une carte n'avance que si l'image est nette. Décrocher ne te fait rien gagner.</li>
+    <li>Une réponse laissée sans toucher « Je l'avais » ou « Raté » compte comme une absence : l'écran s'assombrit.</li>
+    <li>D'abord le noyau de 6, puis les 7 autres, par lots de 3. Les ratés reviennent plus souvent. À la fin, les 13 dans le désordre, avec score.</li>
   </ul>
-  <div class="box"><b>Signal.</b> Double bip + bandeau rouge, en direct, à trois occasions : regard qui sort de l'écran, yeux fermés, sonde manquée. Sur iPhone, Safari ne laisse pas une page web faire vibrer le téléphone (la vibration marche sur Android). Mets le son.</div>
+  <div>Son grave quand l'image se trouble</div>
+  <div class="seg" id="snd"><button data-v="1" class="on">Oui</button><button data-v="0">Non</button></div>
   <div>Sensibilité du regard</div>
   <div class="seg" id="sens"><button data-v="0">Souple</button><button data-v="1" class="on">Normale</button><button data-v="2">Stricte</button></div>
   <div>Durée</div>
@@ -88,11 +89,10 @@ li{margin:5px 0}
 <section id="play">
   <div id="bar"></div>
   <div id="top"><button class="g" id="stop">Arrêter</button><span id="clock"></span><button class="g" id="pause">Pause</button></div>
-  <div id="alert">Reviens. La carte repart.</div>
   <div id="pd" class="top"></div>
   <div id="card">
-    <img id="pic" alt="">
-    <div id="tag"></div><div id="q"></div><div id="ans"></div><div id="idea"></div>
+    <div id="fx"><img id="pic" alt="">
+    <div id="tag"></div><div id="q"></div><div id="ans"></div><div id="idea"></div></div>
     <div id="cbar"><i id="cfill"></i></div>
     <div id="btns"><button id="bOk">Je l'avais</button><button id="bKo">Raté</button></div>
   </div>
@@ -103,9 +103,9 @@ li{margin:5px 0}
 
 <section id="res">
   <h1 id="r-title">Bilan</h1>
-  <div class="kpi"><div><b id="k1">0</b><span>rappel final</span></div><div><b id="k2">0</b><span>décrochages</span></div><div><b id="k3">0</b><span>plus longue tenue</span></div></div>
+  <div class="kpi"><div><b id="k1">0</b><span>rappel final</span></div><div><b id="k2">0</b><span>décrochages</span></div><div><b id="k3">0</b><span>attention moyenne</span></div></div>
   <canvas id="tl" width="960" height="68"></canvas>
-  <div style="font-size:12px;color:var(--mut)">Décrochages par tranche de la séance, de gauche à droite. Plus c'est rouge, plus tu as décroché.</div>
+  <div style="font-size:12px;color:var(--mut)">Ton attention au fil de la séance, de gauche à droite. Vert et haut : net. Rouge et bas : décroché.</div>
   <ul id="list"></ul>
   <button id="again" style="width:100%">Retour au menu</button>
 </section>
@@ -115,11 +115,11 @@ const CDN="https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
 const MODEL="https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task";
 const $=id=>document.getElementById(id);
 const W=[{"a": "Duccio", "t": "Maestà", "d": "1288 à 1300", "k": "tempera sur bois", "p": "Berne, Kunstmuseum", "i": "présenter et non représenter, fond d'or sacré", "f": "../tableaux/img/t01.jpg"}, {"a": "Van Eyck", "t": "Portrait dit des époux Arnolfini", "d": "1434", "k": "huile sur bois", "p": "Londres, National Gallery", "i": "perspective par tâtonnements, murs convergents", "f": "../tableaux/img/t04.jpg"}, {"a": "Brunelleschi", "t": "Coupole du Duomo", "d": "1420 à 1436", "k": "architecture", "p": "Florence, cathédrale", "i": "invente la perspective linéaire, point de vue unique", "f": "../tableaux/img/t05.jpg"}, {"a": "Masaccio", "t": "Sainte Trinité", "d": "1427", "k": "fresque", "p": "Florence, Santa Maria Novella", "i": "construction géométrique strictement monofocale", "f": "../tableaux/img/t06.jpg"}, {"a": "Piero della Francesca", "t": "La Flagellation du Christ", "d": "vers 1455", "k": "huile et tempera sur bois", "p": "Urbino, Musée national des Marches", "i": "lignes de fuite exemplaires, Nombre d'Or", "f": "../tableaux/img/t10.jpg"}, {"a": "Mantegna", "t": "Déploration du Christ mort", "d": "vers 1490", "k": "tempera sur bois", "p": "Milan, pinacothèque de Brera", "i": "points de vue originaux, raccourcis brutaux", "f": "../tableaux/img/t12.jpg"}, {"a": "Lorenzetti", "t": "Allégorie de la Paix", "d": "1338 à 1340", "k": "fresque", "p": "Sienne, Palais public", "i": "perspective expérimentale, pas de point de vue unifié", "f": "../tableaux/img/t02.jpg"}, {"a": "Robert Campin", "t": "Nativité", "d": "1425", "k": "huile sur bois", "p": "Dijon, musée des Beaux-Arts", "i": "primitif flamand, paysage plus convaincant que les intérieurs", "f": "../tableaux/img/t03.jpg"}, {"a": "Fra Filippo Lippi", "t": "Annonciation", "d": "1440 à 1442", "k": "fresque", "p": "Florence, église San Lorenzo", "i": "Annonciation, évolution de l'espace au Quattrocento", "f": "../tableaux/img/t07.jpg"}, {"a": "Fra Angelico", "t": "Annonciation", "d": "1442 à 1443", "k": "fresque", "p": "Florence, couvent de San Marco", "i": "Annonciation, évolution de l'espace au Quattrocento", "f": "../tableaux/img/t08.jpg"}, {"a": "Piero della Francesca", "t": "Annonciation", "d": "1452 à 1466", "k": "fresque", "p": "Arezzo, église San Francesco", "i": "maître absolu de la perspective linéaire, auteur d'un traité", "f": "../tableaux/img/t09.jpg"}, {"a": "Le Pérugin", "t": "La Remise des clés", "d": "1481 à 1482", "k": "fresque", "p": "Vatican, chapelle Sixtine", "i": "abstraction mathématique, idéalise le récit biblique", "f": "../tableaux/img/t11.jpg"}, {"a": "Francesco del Cossa", "t": "Annonciation", "d": "1469", "k": "tempera sur bois", "p": "Dresde, Gemäldegalerie", "i": "Daniel Arasse, On n'y voit rien, le regard de l'escargot", "f": "../tableaux/img/t13.jpg"}];
-const CAL=11,SENS=[{g:.36,h:22,hold:.8},{g:.28,h:17,hold:.5},{g:.2,h:12,hold:.35}];
-let sens=1,mins=60,lm=null,stream=null,S=null,raf=0,ctx=null,lock=null,cam=true;
+const CAL=6,SENS=[{g:.36,h:22,hold:.8},{g:.28,h:17,hold:.5},{g:.2,h:12,hold:.35}];
+let snd=1,sens=1,mins=60,lm=null,stream=null,S=null,raf=0,ctx=null,lock=null,cam=true;
 const vid=$("vid"),pv=$("pv"),pc=pv.getContext("2d");
 const segs=(id,f)=>$(id).querySelectorAll("button").forEach(b=>b.onclick=()=>{f(+b.dataset.v);$(id).querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b))});
-segs("sens",v=>sens=v);segs("dur",v=>mins=v);
+segs("sens",v=>sens=v);segs("snd",v=>snd=v);segs("dur",v=>mins=v);
 function beep(f=880,d=.18,v=.25){if(!ctx)return;try{const n=ctx.currentTime,o=ctx.createOscillator(),g=ctx.createGain();o.type="sine";o.frequency.value=f;g.gain.setValueAtTime(0,n);g.gain.linearRampToValueAtTime(v,n+.01);g.gain.exponentialRampToValueAtTime(.0001,n+d);o.connect(g);g.connect(ctx.destination);o.start(n);o.stop(n+d+.05)}catch(e){}}
 function buzz(){try{navigator.vibrate&&navigator.vibrate([180,60,180])}catch(e){}try{$("hapL").click()}catch(e){}beep(880,.16);setTimeout(()=>beep(660,.2),170)}
 async function load(){if(lm)return;$("msg").textContent="Chargement du suivi du visage…";
@@ -143,19 +143,19 @@ function read(now){
   let yaw=0,pitch=0;const m=r.facialTransformationMatrixes&&r.facialTransformationMatrixes[0]&&r.facialTransformationMatrixes[0].data;
   if(m){yaw=Math.atan2(m[8],m[10])*57.3;pitch=Math.asin(Math.max(-1,Math.min(1,-m[9])))*57.3}
   return {h,v,blink,yaw,pitch}}
-function sig(g){const P=S.probe;let a=0,b=0;P.F.forEach(f=>{a+=f.w*(g[f.k]-f.mid)/f.half;b+=f.w});return a/b}
 function judge(g){if(g===null)return "visage hors cadre";const k=SENS[sens],B=S.base;
-  if(S.probe){if(g.blink>.6)return "yeux fermés";S.probe.s+=(sig(g)-S.probe.s)*.5;const lim=[3.2,2.6,2.1][sens],dy=g.yaw-B.yaw,dh=g.h-B.h;
-    if(Math.abs(dy)>k.h)return dy>0?"tête à gauche":"tête à droite";if(Math.abs(dh)>k.g)return dh>0?"regard à gauche":"regard à droite";
-    if(S.probe.s>lim)return "regard au-dessus de l'écran";if(S.probe.s<-lim)return "regard sous l'écran";return ""}
   if(g.blink>.6)return "yeux fermés";
   const dy=g.yaw-B.yaw,dp=g.pitch-B.pitch;
   if(Math.abs(dy)>k.h)return dy>0?"tête à gauche":"tête à droite";
   if(Math.abs(dp)>k.h)return dp>0?"tête vers le bas":"tête vers le haut";
   const dh=g.h-B.h,dv=g.v-B.v;
   if(Math.abs(dh)>k.g)return dh>0?"regard à gauche":"regard à droite";
-  if(Math.abs(dv)>k.g)return dv>0?"regard vers le haut":"regard vers le bas";
+  if(Math.abs(dv)>k.g*1.25)return dv>0?"regard vers le haut":"regard vers le bas";
   return ""}
+/* son continu : un souffle grave qui monte quand l'attention baisse, et s'éteint quand elle revient */
+let hum=null;
+function humStart(){if(!ctx||hum)return;try{const g=ctx.createGain();g.gain.value=0;g.connect(ctx.destination);[[138,1],[207,.5]].forEach(([f,v])=>{const o=ctx.createOscillator(),og=ctx.createGain();o.type="sine";o.frequency.value=f;og.gain.value=v;o.connect(og);og.connect(g);o.start()});hum=g}catch(e){}}
+function humSet(v){if(hum)try{hum.gain.setTargetAtTime(v,ctx.currentTime,.12)}catch(e){}}
 
 /* ---------- le programme de révision ---------- */
 const QS=[["L'artiste ?","a"],["Le titre ?","t"],["La date ?","d"],["La technique ?","k"],["Le lieu ?","p"],["L'idée clé ?","i"]];
@@ -200,71 +200,60 @@ async function start(useCam){
   $("msg").textContent="";$("menu").style.display="none";$("res").classList.remove("on");$("play").classList.add("on");pv.style.display=cam?"":"none";$("pd").style.display="none";
   try{navigator.wakeLock&&navigator.wakeLock.request("screen").then(l=>lock=l).catch(()=>{})}catch(e){}
   S={t0:performance.now(),last:performance.now(),cal:[],base:cam?null:{},total:mins*60,el:0,q:[],c:null,ct:0,rev:false,P:{next:0,final:false,last:-1},
-     st:W.map(()=>({ok:0,ko:0})),fin:[],off:false,offSince:0,alerted:false,drops:[],streak:0,best:0,paused:false,lastVT:-1};
-  if(cam){$("pic").style.display="none";$("tag").textContent="Étalonnage";$("q").textContent="Regarde le centre de l'écran.";$("ans").textContent="Garde la tête immobile, seuls tes yeux bougent.";$("btns").style.visibility="hidden";S.calT=[];S.calB=[]}
+     st:W.map(()=>({ok:0,ko:0})),fin:[],A:1,shown:-1,offT:0,low:false,sumA:0,tr:[],lastS:0,lastWhy:"",drops:[],streak:0,best:0,paused:false,lastVT:-1};humStart();
+  if(cam){$("pic").style.display="none";$("tag").textContent="Étalonnage";$("q").textContent="Regarde le centre de l'écran.";$("ans").textContent="Ne bouge pas pendant 6 secondes.";$("btns").style.visibility="hidden"}
   else advance();
   raf=requestAnimationFrame(tick)}
 function tick(now){
   if(!S)return;const dt=Math.min(.25,(now-S.last)/1000);S.last=now;
-  if(S.paused){raf=requestAnimationFrame(tick);return}
-  let why="";
+  if(S.paused){humSet(0);raf=requestAnimationFrame(tick);return}
   if(cam){const g=read(now);
-    if(!S.base){const t=(now-S.t0)/1000,ph=t<4?0:t<7.5?1:2,pt=ph===0?t:ph===1?t-4:t-7.5;
-      if(ph!==S.calPh){S.calPh=ph;if(ph){$("pd").style.display="block";$("pd").className=ph===1?"top":"bot";$("q").textContent=ph===1?"Regarde le point rouge, en haut.":"Regarde le point rouge, en bas.";beep(600,.08,.1)}}
-      if(g&&pt>.9)(ph===0?S.cal:ph===1?S.calT:S.calB).push(g);$("clock").textContent="étalonnage "+Math.max(0,Math.ceil(CAL-t))+" s";
+    if(!S.base){const t=(now-S.t0)/1000;if(g&&t>.8)S.cal.push(g);$("clock").textContent="étalonnage "+Math.max(0,Math.ceil(CAL-t))+" s";
       if(t>=CAL){const c=S.cal.filter(x=>x.blink<.5);if(c.length<10){fail("Je ne vois pas bien ton visage. Rapproche-toi, éclaire ton visage, ou lance sans caméra.");return}
-        const md=k=>{const a=c.map(x=>x[k]).sort((p,q)=>p-q);return a[Math.floor(a.length/2)]};S.base={h:md("h"),v:md("v"),yaw:md("yaw"),pitch:md("pitch")};
-        const med=(a,k)=>{const x=a.map(o=>o[k]).sort((p,q)=>p-q);return x.length?x[Math.floor(x.length/2)]:NaN},F=[];
-        [["v",.012],["pitch",.5]].forEach(([k,fl])=>{const tp=med(S.calT,k),bt=med(S.calB,k),m0=med(c,k),nz=med(c.map(o=>({d:Math.abs(o[k]-m0)})),"d")+fl,dl=tp-bt;
-          if(isFinite(dl)&&Math.abs(dl)>1e-6)F.push({k,mid:(tp+bt)/2,half:dl/2,w:Math.abs(dl)/nz})});
-        const wmax=Math.max(0,...F.map(f=>f.w));S.probe=wmax>=5?{F:F.filter(f=>f.w>=wmax*.4),side:-1,next:S.el+6,pend:null,ok:0,miss:0,s:0}:null;
-        if(!S.probe){$("pd").style.display="none";S.note="Sonde d'attention désactivée : la caméra ne distingue pas assez le haut du bas de l'écran. Rapproche le téléphone (30 cm) et garde la tête immobile pendant l'étalonnage."}
-        beep(660,.25,.2);advance()}
+        const md=k=>{const a=c.map(x=>x[k]).sort((p,q)=>p-q);return a[Math.floor(a.length/2)]};S.base={h:md("h"),v:md("v"),yaw:md("yaw"),pitch:md("pitch")};beep(660,.25,.15);advance()}
       raf=requestAnimationFrame(tick);return}
     if(g!==undefined)S.why=judge(g)}
-  why=S.why||"";
-  S.el+=dt;
-  if(why){if(!S.off){S.off=true;S.offT=0;S.alerted=false}S.offT+=dt;
-    const hold=why==="yeux fermés"?1.0:SENS[sens].hold;
-    if(!S.alerted&&S.offT>=hold){S.alerted=true;S.drops.push({t:S.el,why});S.best=Math.max(S.best,S.streak);S.streak=0;buzz();$("play").classList.add("off");
-      if(!S.rev){S.ct=0}}
-  }else{if(S.off){S.off=false;$("play").classList.remove("off")}S.streak+=dt;
-    const P=S.probe;if(P&&S.c&&!S.rev&&S.c.k!=="note"){
-      if(!P.pend&&S.el>=P.next){P.side=-P.side;P.pend={t:S.el,hits:0};const d=$("pd");d.className=(P.side>0?"top":"bot")+" pop";setTimeout(()=>d.classList.remove("pop"),260)}
-      else if(P.pend){if(P.s*P.side>.5)P.pend.hits++;else P.pend.hits=0;
-        if(P.pend.hits>=3){P.pend=null;P.ok++;P.next=S.el+5+Math.random()*6;const d=$("pd");d.classList.add("hit");beep(1320,.05,.06);setTimeout(()=>d.classList.remove("hit"),450)}
-        else if(S.el-P.pend.t>1.5){P.pend=null;P.miss++;P.next=S.el+5+Math.random()*6;S.drops.push({t:S.el,why:"sonde manquée"});S.best=Math.max(S.best,S.streak);S.streak=0;buzz();S.ct=0;$("play").classList.add("off");setTimeout(()=>{if(S&&!S.off)$("play").classList.remove("off")},1300)}}}
-    else if(P&&P.pend){P.pend=null;P.next=S.el+4}
-    const c=S.c;if(c){S.ct+=dt;
-      if(S.ct>=c.dur){if(c.k==="recall"&&!S.rev)reveal();else if(c.k==="recall"){mark(false)}else advance()}}}
+  const why=S.why||"";S.el+=dt;
+  /* indice d'attention A, de 0 à 1 : il pilote la netteté, la lumière, le son et le temps de la carte */
+  if(why){S.offT+=dt;S.lastWhy=why;if(S.offT>[.5,.3,.15][sens])S.A=Math.max(0,S.A-dt*(why==="yeux fermés"?.9:[.8,1.1,1.6][sens]))}
+  else{S.offT=0;S.A=Math.min(1,S.A+dt*1.4)}
+  if(!S.low&&S.A<.45){S.low=true;S.drops.push({t:S.el,why:S.lastWhy||"réponse absente",d:0});S.best=Math.max(S.best,S.streak);S.streak=0}
+  if(S.low){S.drops[S.drops.length-1].d+=dt;if(S.A>.8)S.low=false}else S.streak+=dt;
+  S.sumA+=S.A*dt;if(S.el-S.lastS>=1){S.tr.push(S.A);S.lastS=S.el}
+  const A=S.A;if(Math.abs(A-S.shown)>.01||(A===1&&S.shown!==1)||(A===0&&S.shown!==0)){S.shown=A;
+    $("fx").style.filter=A>=.995?"none":"blur("+((1-A)*14).toFixed(1)+"px) brightness("+(.2+.8*A).toFixed(2)+")"}
+  humSet(snd?Math.pow(1-A,1.5)*.14:0);
+  const c=S.c;if(c){if(A>.6)S.ct+=dt;
+    if(S.ct>=c.dur){if(c.k==="recall"&&!S.rev)reveal();else if(c.k==="recall"){S.A=Math.min(S.A,.15);S.lastWhy="réponse absente";mark(false)}else advance()}}
   if(!S)return;
-  const c=S.c;$("cfill").style.width=c?Math.min(100,S.ct/c.dur*100)+"%":"0";
-  const left=Math.max(0,S.total-S.el);$("clock").textContent=Math.floor(left/60)+":"+String(Math.floor(left%60)).padStart(2,"0")+" · "+S.drops.length+" décr.";$("bar").style.width=(S.el/S.total*100)+"%";
+  const cc=S.c;$("cfill").style.width=cc?Math.min(100,S.ct/cc.dur*100)+"%":"0";
+  const left=Math.max(0,S.total-S.el);$("clock").textContent=Math.floor(left/60)+":"+String(Math.floor(left%60)).padStart(2,"0")+" · attention "+Math.round(S.sumA/Math.max(.01,S.el)*100)+" %";$("bar").style.width=(S.el/S.total*100)+"%";
   raf=requestAnimationFrame(tick)}
-function fail(m){cancelAnimationFrame(raf);S=null;stopCam();$("play").classList.remove("on","off");$("menu").style.display="";$("go").disabled=false;$("msg").textContent=m}
-function finish(early){cancelAnimationFrame(raf);const s=S;S=null;stopCam();try{lock&&lock.release()}catch(e){}
+function fail(m){humSet(0);$("fx").style.filter="none";cancelAnimationFrame(raf);S=null;stopCam();$("play").classList.remove("on","off");$("menu").style.display="";$("go").disabled=false;$("msg").textContent=m}
+function finish(early){humSet(0);$("fx").style.filter="none";cancelAnimationFrame(raf);const s=S;S=null;stopCam();try{lock&&lock.release()}catch(e){}
   $("play").classList.remove("on","off");$("go").disabled=false;
   if(!s||!s.c){$("menu").style.display="";return}
   s.best=Math.max(s.best,s.streak);beep(528,.5,.2);
   const fo=s.fin.filter(x=>x.ok).length,mm=x=>x>=60?Math.floor(x/60)+" min "+Math.round(x%60)+" s":Math.round(x)+" s";
   $("r-title").textContent=early?"Bilan (arrêté à "+Math.round(s.el/60)+" min)":"Bilan de la séance";
-  $("k1").textContent=s.fin.length?fo+" / "+s.fin.length:"non fait";$("k2").textContent=s.drops.length;$("k3").textContent=mm(s.best);
-  const c=$("tl").getContext("2d"),NB=12,per=Math.max(1,s.el)/NB,cnt=Array(NB).fill(0);s.drops.forEach(d=>cnt[Math.min(NB-1,Math.floor(d.t/per))]++);const mx=Math.max(1,...cnt);
-  c.fillStyle="#12141f";c.fillRect(0,0,960,68);cnt.forEach((n,i)=>{c.fillStyle=n?"rgba(255,59,48,"+(.25+.75*n/mx)+")":"#2c6e55";c.fillRect(i*80+2,0,76,68)});
+  $("k1").textContent=s.fin.length?fo+" / "+s.fin.length:"non fait";$("k2").textContent=s.drops.length;$("k3").textContent=Math.round(s.sumA/Math.max(.01,s.el)*100)+" %";
+  const c=$("tl").getContext("2d"),NB=24,n=Math.max(1,s.tr.length);c.fillStyle="#12141f";c.fillRect(0,0,960,68);
+  for(let i=0;i<NB;i++){const a=s.tr.slice(Math.floor(i*n/NB),Math.max(Math.floor(i*n/NB)+1,Math.floor((i+1)*n/NB)));if(!a.length)continue;const m=a.reduce((x,y)=>x+y,0)/a.length;
+    c.fillStyle="rgb("+Math.round(255-(255-44)*m)+","+Math.round(59+(110-59)*m)+","+Math.round(48+(85-48)*m)+")";c.fillRect(i*40+1,68*(1-m)*.6,38,68)}
   const dirs={};s.drops.forEach(d=>dirs[d.why]=(dirs[d.why]||0)+1);
   const weak=W.map((w,n)=>({w,st:s.st[n]})).filter(x=>x.st.ko).sort((a,b)=>b.st.ko-a.st.ko).slice(0,5);
-  $("list").innerHTML=(s.probe?"<li>Sondes d'attention attrapées : "+s.probe.ok+" sur "+(s.probe.ok+s.probe.miss)+"</li>":s.note?"<li>"+s.note+"</li>":"")+(Object.keys(dirs).length?"<li>Tes fuites : "+Object.keys(dirs).sort((a,b)=>dirs[b]-dirs[a]).map(k=>k+" ("+dirs[k]+")").join(", ")+"</li>":"<li>Aucun décrochage détecté.</li>")+
+  $("list").innerHTML="<li>Temps flou : "+mm(s.drops.reduce((x,d)=>x+d.d,0))+" · plus longue tenue nette : "+mm(s.best)+"</li>"+(Object.keys(dirs).length?"<li>Tes fuites : "+Object.keys(dirs).sort((a,b)=>dirs[b]-dirs[a]).map(k=>k+" ("+dirs[k]+")").join(", ")+"</li>":"<li>Aucun décrochage détecté.</li>")+
     (weak.length?"<li>À retravailler : "+weak.map(x=>x.w.a+", "+x.w.t+" ("+x.st.ko+" ratés)").join(" ; ")+"</li>":"")+
     (s.fin.filter(x=>!x.ok).length?"<li>Ratés au rappel final : "+s.fin.filter(x=>!x.ok).map(x=>W[x.n].a+", "+W[x.n].t).join(" ; ")+"</li>":"");
-  if(!early){let h=[];try{h=JSON.parse(localStorage.getItem("regard-tab-hist")||"[]")}catch(e){}h.unshift({d:new Date().toLocaleDateString("fr-FR"),f:fo+"/"+s.fin.length,n:s.drops.length,m:Math.round(s.el/60)});h=h.slice(0,12);try{localStorage.setItem("regard-tab-hist",JSON.stringify(h))}catch(e){}}
+  if(!early){let h=[];try{h=JSON.parse(localStorage.getItem("regard-tab-hist")||"[]")}catch(e){}h.unshift({d:new Date().toLocaleDateString("fr-FR"),f:fo+"/"+s.fin.length,n:s.drops.length+" décr., attention "+Math.round(s.sumA/Math.max(.01,s.el)*100)+" %",m:Math.round(s.el/60)});h=h.slice(0,12);try{localStorage.setItem("regard-tab-hist",JSON.stringify(h))}catch(e){}}
   hist();$("menu").style.display="none";$("res").classList.add("on")}
-function hist(){let h=[];try{h=JSON.parse(localStorage.getItem("regard-tab-hist")||"[]")}catch(e){}$("hist").textContent=h.length?"Dernières séances : "+h.map(x=>x.d+" ("+x.m+" min) : "+x.f+", "+x.n+" décrochages").join(" · "):""}
+function hist(){let h=[];try{h=JSON.parse(localStorage.getItem("regard-tab-hist")||"[]")}catch(e){}$("hist").textContent=h.length?"Dernières séances : "+h.map(x=>x.d+" ("+x.m+" min) : "+x.f+", "+x.n).join(" · "):""}
 $("go").onclick=()=>start(true);$("goNo").onclick=()=>start(false);
 $("again").onclick=()=>{$("res").classList.remove("on");$("menu").style.display=""};
 $("stop").onclick=()=>{if(S)finish(true)};
 $("pause").onclick=()=>{if(!S)return;S.paused=!S.paused;$("pause").textContent=S.paused?"Reprendre":"Pause";$("play").classList.remove("off")};
 hist();
-window.__r={get S(){return S},mark,W,judge,drop(why){S.why=why},probe(){S.probe={F:[{k:"v",mid:0,half:.2,w:10}],side:-1,next:S.el+.3,pend:null,ok:0,miss:0,s:0};$("pd").style.display="block"}};
+window.__r={get S(){return S},mark,W,judge,drop(why){S.why=why}};
 </script>
 </body>
 </html>
