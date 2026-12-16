@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Calme · 5 minutes avant le latin</title>
+<style>
+:root{color-scheme:dark}
+html,body{margin:0;height:100%;background:#03040a;color:#efe9dc;font:16px/1.5 -apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none}
+canvas{position:fixed;inset:0;width:100%;height:100%}
+#ui{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;background:rgba(3,4,10,.86)}
+#ui h1{font:600 30px/1.1 Georgia,serif;margin:0}
+#ui p{margin:0;max-width:340px;color:#c9c6d4;font-size:15px}
+button{font:600 18px/1 inherit;min-height:56px;padding:0 34px;border-radius:999px;border:0;background:#9fd0ff;color:#03040a}
+#sub{position:fixed;left:0;right:0;bottom:calc(14% + env(safe-area-inset-bottom));padding:0 22px;text-align:center;font:italic 500 21px/1.35 Georgia,serif;color:#ece6d8;opacity:0;transition:opacity .6s}
+#bar{position:fixed;left:0;bottom:0;height:3px;background:#9fd0ff;opacity:.5;width:0}
+</style>
+<script src="data.js"></script>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="sub"></div><div id="bar"></div>
+<div id="ui"><h1>Calme · 5 minutes</h1><p>Mets le son. Regarde le point au centre de la boule et respire avec elle. La voix fait le reste.</p><button id="go">Commencer</button></div>
+<audio id="v" src="audio/guide.mp3" preload="auto" playsinline></audio>
+<script>
+{
+const D=window.CALME,$=s=>document.querySelector(s),cv=$('#c'),x=cv.getContext('2d'),V=$('#v'),sub=$('#sub');
+let W=0,H=0,S=null,ctx=null,ng=null,pg=null,last=-1,cur=.2;
+const fit=()=>{const r=Math.min(2,devicePixelRatio||1);W=cv.width=innerWidth*r;H=cv.height=innerHeight*r};addEventListener('resize',fit);fit();
+const ease=u=>.5-.5*Math.cos(Math.PI*Math.min(1,Math.max(0,u)));
+function breath(t){if(t<20)return .2*ease(t/20)*(1-ease((t-17)/3));let sg=D.seg[0];D.seg.forEach(s=>{if(t>=s.t0)sg=s});const st=sg.t0||20,cy=sg.in+sg.out,u=(t-st)%cy;return u<sg.in?ease(u/sg.in):1-ease((u-sg.in)/sg.out)}
+function audio(){try{ctx=new(window.AudioContext||window.webkitAudioContext)();const m=ctx.createGain();m.gain.value=.5;m.connect(ctx.destination);
+  const n=ctx.createBuffer(1,ctx.sampleRate*4,ctx.sampleRate),d=n.getChannelData(0);let l=0;for(let i=0;i<d.length;i++){l=(l+.02*(Math.random()*2-1))/1.02;d[i]=l*3.2}
+  const s=ctx.createBufferSource();s.buffer=n;s.loop=true;const lp=ctx.createBiquadFilter();lp.type='lowpass';lp.frequency.value=320;ng=ctx.createGain();ng.gain.value=0;s.connect(lp);lp.connect(ng);ng.connect(m);s.start();
+  pg=ctx.createGain();pg.gain.value=0;pg.connect(m);[98,146.8,196.2].forEach(f=>{const o=ctx.createOscillator();o.frequency.value=f;const g=ctx.createGain();g.gain.value=.05;o.connect(g);g.connect(pg);o.start()})}catch(e){ctx=null}}
+function start(){audio();$('#ui').style.display='none';S={t0:performance.now(),done:false};V.currentTime=0;const p=V.play();if(p&&p.catch)p.catch(()=>{});try{navigator.wakeLock&&navigator.wakeLock.request('screen').catch(()=>{})}catch(e){}}
+const clock=()=>!V.paused&&V.readyState>=2?V.currentTime:(performance.now()-S.t0)/1000;
+function frame(){requestAnimationFrame(frame);const now=performance.now()/1000;let k=.3+.1*Math.sin(now),t=0;
+  if(S&&!S.done){t=clock();if(t>=D.total-.3){S.done=true;sub.style.opacity=0;$('#ui').style.display='flex';$('#ui h1').textContent='Bonne nuit';$('#ui p').textContent='Demain : le verbe, son sujet, un mot après l\'autre.';$('#go').textContent='Refaire'}
+    k=breath(t);let li=-1;D.lines.forEach((l,i)=>{if(t>=l.t)li=i});const L=li>=0?D.lines[li]:null;if(li!==last&&L){last=li;sub.textContent=L.x}sub.style.opacity=L&&t<L.t+L.d+1.5?.9:0;
+    $('#bar').style.width=(100*t/D.total)+'%';if(ctx){ng.gain.value+=((.06+.22*k)-ng.gain.value)*.08;pg.gain.value+=((.35+.25*k)-pg.gain.value)*.03}}
+  cur+=(k-cur)*.12;const calm=Math.min(1,t/150),R=Math.min(W,H)*(.13+.13*cur),cx=W/2,cy=H*.42;
+  x.fillStyle='#03040a';x.fillRect(0,0,W,H);
+  const col=`${Math.round(143+60*calm)},${Math.round(168+50*calm)},255`;
+  let g=x.createRadialGradient(cx,cy,0,cx,cy,R*4.5);g.addColorStop(0,`rgba(${col},${.22+.2*cur})`);g.addColorStop(1,'rgba(3,4,10,0)');x.fillStyle=g;x.beginPath();x.arc(cx,cy,R*4.5,0,7);x.fill();
+  g=x.createRadialGradient(cx,cy,0,cx,cy,R);g.addColorStop(0,'rgba(255,255,255,.98)');g.addColorStop(.7,`rgba(${col},.95)`);g.addColorStop(1,`rgba(${col},.75)`);x.fillStyle=g;x.beginPath();x.arc(cx,cy,R,0,7);x.fill();
+  x.strokeStyle=`rgba(${col},.3)`;x.lineWidth=Math.max(1,W/500);x.beginPath();x.arc(cx,cy,R*1.9,0,7);x.stroke();
+  x.fillStyle='#03040a';x.beginPath();x.arc(cx,cy,Math.max(3,W/220),0,7);x.fill()}
+$('#go').onclick=start;frame();window.__t={breath,start,get S(){return S}};
+}
+</script>
+</body>
+</html>
