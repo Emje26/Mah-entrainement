@@ -1,0 +1,122 @@
+[
+ {
+  "a": "Hoy en día, [tema] es un tema muy actual en España.",
+  "b": "l'accroche"
+ },
+ {
+  "a": "Este texto es un artículo de [autor], publicado en [periódico].",
+  "b": "la présentation"
+ },
+ {
+  "a": "El texto trata de [tema].",
+  "b": "le sujet"
+ },
+ {
+  "a": "Podemos preguntarnos por qué [problema].",
+  "b": "la problématique"
+ },
+ {
+  "a": "En primer lugar, veremos [1]; luego, analizaremos [2].",
+  "b": "l'annonce du plan"
+ },
+ {
+  "a": "Después de ver [1], vamos a estudiar [2].",
+  "b": "la transition"
+ },
+ {
+  "a": "Para concluir, este texto pone de relieve [idea].",
+  "b": "la conclusion"
+ },
+ {
+  "a": "Sería interesante preguntarse si [pregunta].",
+  "b": "l'ouverture"
+ },
+ {
+  "a": "el autor denuncia",
+  "b": "l'auteur dénonce"
+ },
+ {
+  "a": "pone de relieve",
+  "b": "met en évidence"
+ },
+ {
+  "a": "subraya",
+  "b": "souligne"
+ },
+ {
+  "a": "sin embargo",
+  "b": "cependant"
+ },
+ {
+  "a": "por lo tanto",
+  "b": "donc"
+ },
+ {
+  "a": "además",
+  "b": "de plus"
+ },
+ {
+  "a": "en cambio",
+  "b": "en revanche"
+ },
+ {
+  "a": "aunque",
+  "b": "bien que"
+ },
+ {
+  "a": "a pesar de",
+  "b": "malgré"
+ },
+ {
+  "a": "es decir",
+  "b": "c'est-à-dire"
+ },
+ {
+  "a": "ya que",
+  "b": "puisque"
+ },
+ {
+  "a": "Acaba de salir",
+  "b": "il vient de sortir"
+ },
+ {
+  "a": "Volvió a llamar",
+  "b": "il a rappelé"
+ },
+ {
+  "a": "Sigue lloviendo",
+  "b": "il continue de pleuvoir"
+ },
+ {
+  "a": "Lleva dos años trabajando",
+  "b": "cela fait deux ans qu'il travaille"
+ },
+ {
+  "a": "Suele leer",
+  "b": "il a l'habitude de lire"
+ },
+ {
+  "a": "Al llegar",
+  "b": "en arrivant"
+ },
+ {
+  "a": "Cuando llegue",
+  "b": "quand il arrivera"
+ },
+ {
+  "a": "Hace dos años",
+  "b": "il y a deux ans"
+ },
+ {
+  "a": "Se dice que",
+  "b": "on dit que"
+ },
+ {
+  "a": "El éxito",
+  "b": "le succès"
+ },
+ {
+  "a": "Largo",
+  "b": "long"
+ }
+]
