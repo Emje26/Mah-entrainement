@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Orthographe · hypnose d'apprentissage, 15 min</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#03040a;color:#eee;font:16px/1.5 -apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden}
+button{font:600 16px/1 inherit;min-height:50px;padding:0 22px;border-radius:999px;border:0;background:#fff;color:#000;cursor:pointer}
+button.g{background:rgba(20,20,20,.7);color:#ddd;border:1px solid rgba(255,255,255,.3);font-weight:500;font-size:14px;min-height:40px;padding:0 14px}
+#menu{position:fixed;inset:0;overflow:auto;padding:26px 22px;max-width:560px;margin:0 auto}
+h1{font:600 38px/1.05 Georgia,serif;margin:0 0 8px}
+p{color:#b9b9b9;margin:0 0 12px;font-size:15px}p b{color:#fff}
+ol{color:#b9b9b9;font-size:14.5px;padding-left:22px;margin:0 0 12px}ol b{color:#ffd27a;font-weight:600}
+#go{width:100%;margin-top:10px;min-height:58px;font-size:18px}
+#play{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:18px}
+#play.on{display:flex}
+#top{position:absolute;top:calc(10px + env(safe-area-inset-top,0px));left:14px;right:14px;display:flex;justify-content:space-between;color:#777;font-size:13px}
+#ballbox{width:min(46vw,190px);height:min(46vw,190px);display:flex;align-items:center;justify-content:center}
+#ball{width:100%;height:100%;border-radius:50%;background:radial-gradient(circle at 50% 45%,#fff 0%,#e4e4e4 38%,#777 62%,rgba(60,60,60,0) 72%);transform:scale(.4);will-change:transform}
+#txt{font:500 30px/1.3 Georgia,serif;min-height:150px;max-width:560px;margin-top:18px;display:flex;align-items:center;justify-content:center;transition:opacity .35s}
+#txt b{color:#ffd27a;font-weight:700}
+#txt.h{font-size:20px;letter-spacing:.14em;text-transform:uppercase;color:#8a8a8a}
+#txt.q{font-size:34px}#txt.a{font-size:34px}#txt.k{font-size:36px}
+#btns{position:absolute;bottom:calc(12px + env(safe-area-inset-bottom,0px));left:0;right:0;display:flex;gap:8px;justify-content:center}
+#bar{position:absolute;top:0;left:0;height:3px;background:#fff;width:0}
+</style>
+<script src="data.js"></script>
+</head>
+<body>
+<div id="menu">
+  <h1>Orthographe</h1>
+  <p><b>Hypnose d'apprentissage, 15 minutes.</b> Deux minutes pour descendre avec la boule, puis huit règles martelées : la voix donne le test, te montre deux exemples, t'interroge, et recommence. À la fin, les huit tests d'une traite, et l'ordre de les appliquer tout seul en copie.</p>
+  <ol>
+    <li>é ou er : <b>vendre, vendu</b></li><li>a ou à : <b>avait</b></li><li>et ou est : <b>était</b></li><li>ou ou où : <b>ou bien</b></li>
+    <li>ce ou se : <b>se lève, ce livre</b></li><li>ces ou ses : <b>les siens, ceux-là</b></li><li>ont et sont : <b>avaient, étaient</b></li><li>le participe : <b>être s'accorde</b></li>
+  </ol>
+  <p>Écouteurs, téléphone posé devant toi. Respire avec la boule, lis ce qui s'affiche, réponds dans ta tête avant la voix.</p>
+  <button id="go">Lancer</button>
+</div>
+<div id="play">
+  <div id="bar"></div>
+  <div id="top"><span id="tot">0:00</span><span id="ph"></span></div>
+  <div id="ballbox"><div id="ball"></div></div>
+  <div id="txt"></div>
+  <div id="btns"><button class="g" id="pause">Pause</button><button class="g" id="stop">Arrêter</button></div>
+</div>
+<audio id="voice" src="audio/guide.mp3" preload="auto" playsinline></audio>
+<script>
+{
+const $=s=>document.querySelector(s),D=window.ORTHO,V=$('#voice');
+let ctx=null,noiseG,S=null,raf=0,lock=null,last=-1;
+const mmss=s=>{s=Math.max(0,Math.floor(s));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
+function audio(){if(ctx){ctx.resume&&ctx.resume();return}try{ctx=new(window.AudioContext||window.webkitAudioContext)();const n=ctx.createBuffer(1,ctx.sampleRate*5,ctx.sampleRate),d=n.getChannelData(0);let l=0;for(let i=0;i<d.length;i++){l=(l+.02*(Math.random()*2-1))/1.02;d[i]=l*3.2}
+  const s=ctx.createBufferSource();s.buffer=n;s.loop=true;const lp=ctx.createBiquadFilter();lp.type='lowpass';lp.frequency.value=260;noiseG=ctx.createGain();noiseG.gain.value=.22;s.connect(lp);lp.connect(noiseG);noiseG.connect(ctx.destination);s.start();
+  [[110,.03],[164.8,.015]].forEach(([f,v])=>{const o=ctx.createOscillator(),g=ctx.createGain();o.frequency.value=f;g.gain.value=v;o.connect(g);g.connect(noiseG);o.start()})}catch(e){ctx=null}}
+async function wake(){try{lock=await navigator.wakeLock.request('screen')}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(S&&document.visibilityState==='visible')wake()});
+const fmt=x=>x.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/\[([^\]]+)\]/g,'<b>$1</b>');
+function start(){audio();wake();S={on:true};last=-1;$('#menu').style.display='none';$('#play').classList.add('on');$('#txt').innerHTML='';V.currentTime=0;V.play().catch(()=>{});cancelAnimationFrame(raf);loop()}
+function stop(){cancelAnimationFrame(raf);S=null;V.pause();if(noiseG)noiseG.gain.setTargetAtTime(0,ctx.currentTime,.3);try{lock&&lock.release()}catch(e){}$('#play').classList.remove('on');$('#menu').style.display='';if(noiseG)setTimeout(()=>noiseG.gain.setTargetAtTime(.22,ctx.currentTime,.1),1500)}
+function loop(){raf=requestAnimationFrame(loop);if(!S)return;const t=V.currentTime;if(V.ended||t>=D.total-.3){stop();return}
+  /* boule : 4 s d'inspiration, 6 s d'expiration */
+  const u=t%10,k=u<4?u/4:1-(u-4)/6,e=.5-.5*Math.cos(Math.PI*k);$('#ball').style.transform='scale('+(.4+.6*e)+')';
+  let i=-1;for(let j=0;j<D.ev.length;j++){if(t>=D.ev[j].t)i=j;else break}
+  if(i!==last){last=i;const ev=D.ev[i],el=$('#txt');if(ev&&ev.x){el.className=ev.k;el.innerHTML=fmt(ev.x);el.style.opacity=1}else if(ev)el.style.opacity=.25}
+  $('#tot').textContent=mmss(t)+' / '+mmss(D.total);$('#bar').style.width=(t/D.total*100)+'%'}
+$('#go').onclick=start;$('#stop').onclick=stop;
+$('#pause').onclick=()=>{if(!S)return;if(V.paused){V.play();$('#pause').textContent='Pause';ctx&&ctx.resume()}else{V.pause();$('#pause').textContent='Reprendre';ctx&&ctx.suspend()}};
+window.__t={D,get S(){return S},V};
+}
+</script>
+</body>
+</html>
