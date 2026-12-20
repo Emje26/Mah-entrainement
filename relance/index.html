@@ -92,6 +92,11 @@ function bell(){if(!ctx)return;const t=ctx.currentTime;[392,523,784].forEach((f,
 /* petit son qui monte (inspire) ou descend (expire), durée d */
 function sweep(up,d){if(!ctx)return;const t=ctx.currentTime,o=ctx.createOscillator(),g=ctx.createGain();o.type='sine';o.frequency.setValueAtTime(up?196:294,t);o.frequency.linearRampToValueAtTime(up?294:196,t+d);g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(.09,t+.3);g.gain.linearRampToValueAtTime(.0001,t+d);o.connect(g);g.connect(ctx.destination);o.start(t);o.stop(t+d+.05)}
 const SHORT=[0,2,5,6,13];
+/* annonce chaque inspiration et chaque expiration ; une phrase en attente part juste après « Expire » */
+let busyUntil=0;const Q={clip:null,txt:''};
+function cue(h,d){sweep(!h,d/FAST);const t=performance.now();
+  if(!h){if(t>=busyUntil)say('insp','Inspire');return}
+  say('exp','Expire');if(Q.clip){const c=Q.clip,x=Q.txt;Q.clip=null;setTimeout(()=>{say(c,x);busyUntil=performance.now()+((buf[c]?buf[c].duration:3)*1000)},950/FAST);busyUntil=t+950/FAST+500}}
 function say(n,txt){$('#line').textContent=txt||'';if(!ctx||!buf[n])return;const s=ctx.createBufferSource(),g=ctx.createGain();g.gain.value=1.4;s.buffer=buf[n];s.connect(g);g.connect(ctx.destination);s.start()}
 /* alarme : trois coups de cloche + un coup sourd */
 function alarm(hi){if(!ctx)return;const t=ctx.currentTime;[0,.22,.44].forEach((d,i)=>{[hi?880:587,hi?1320:880].forEach((f,k)=>{const o=ctx.createOscillator(),g=ctx.createGain();o.type='triangle';o.frequency.value=f;g.gain.setValueAtTime(.0001,t+d);g.gain.exponentialRampToValueAtTime(.5/(k+1),t+d+.01);g.gain.exponentialRampToValueAtTime(.0001,t+d+(i===2?1.2:.2));o.connect(g);g.connect(ctx.destination);o.start(t+d);o.stop(t+d+1.3)})});
@@ -103,7 +108,7 @@ document.addEventListener('visibilitychange',()=>{if(S&&document.visibilityState
 
 const now=()=>performance.now()/1000*FAST;
 function elapsed(){return (S.paused?S.pauseAt:now())-S.t0}
-function setPhase(p){S.phase=p;S.p0=elapsed();S.said=new Set();const P=$('#play');P.classList.toggle('breath',p==='b');P.classList.toggle('work',p==='w');
+function setPhase(p){S.phase=p;S.p0=elapsed();S.said=new Set();S.bk=-1;Q.clip=null;const P=$('#play');P.classList.toggle('breath',p==='b');P.classList.toggle('work',p==='w');
   $('#phase').textContent=p==='w'?'RANGE':'RESPIRE';$('#line').textContent='';
   if(p==='b'){const n=C.i.length,a=[...Array(n).keys()].sort(()=>Math.random()-.5);S.order=a}}
 function start(){audio();wake();S={t0:now(),paused:false,pauseAt:0,cyc:1,done:false,cont,key:-1};$('#menu').style.display='none';$('#play').classList.add('on');setPhase('w');if(cont){$('#play').classList.add('breath');S.t0=now()+3}alarm(true);setTimeout(()=>say('go',C.go),900);cancelAnimationFrame(raf);loop()}
@@ -117,29 +122,32 @@ function loop(){raf=requestAnimationFrame(loop);if(!S||S.paused)return;const t=e
   if(S.cont){if(t<0)return;const cy=mode==='t'?[3,4]:[4,6],T=cy[0]+cy[1],n=Math.floor(t/T),u=t%T,h=u<cy[0]?0:1,key=n*2+h;
     $('#tot').textContent=mmss(t);$('#cyc').textContent=n+' souffles';$('#count').textContent=dur?mmss(dur*60-t):mmss(t);$('#bar').style.width=dur?(t/(dur*60)*100)+'%':'0';$('#phase').textContent='RANGE';
     const k=h?1-(u-cy[0])/cy[1]:u/cy[0],e=.5-.5*Math.cos(Math.PI*k);$('#ball').style.transform='scale('+(.35+.65*e)+')';
-    if(key!==S.key){S.key=key;S.cyc=n+1;if(!h){say('insp','Inspire');sweep(true,cy[0]/FAST)}else{sweep(false,cy[1]/FAST);if(n%8===7){const j=SHORT[Math.floor(n/8)%SHORT.length];say('i'+j,C.i[j])}else say('exp','Expire')}}
+    if(key!==S.key){S.key=key;S.cyc=n+1;if(h&&n%8===7){const j=SHORT[Math.floor(n/8)%SHORT.length];Q.clip='i'+j;Q.txt=C.i[j]}cue(h,cy[h])}
     return}
   $('#tot').textContent=mmss(t)+(dur?' / '+mmss(dur*60):'');$('#cyc').textContent='Tour '+S.cyc;$('#count').textContent=mmss(len-pt);$('#bar').style.width=(pt/len*100)+'%';
   if(pt>=len){if(S.phase==='w'){setPhase('b');alarm(false)}else{S.cyc++;setPhase('w');alarm(true)}return}
   if(S.phase==='b'){const cy=mode==='t'?[2,2]:[4,6],u=pt%(cy[0]+cy[1]),k=u<cy[0]?u/cy[0]:1-(u-cy[0])/cy[1],e=.5-.5*Math.cos(Math.PI*k);
+    const bk=Math.floor(pt/(cy[0]+cy[1]))*2+(u<cy[0]?0:1);if(bk!==S.bk){S.bk=bk;cue(bk%2,cy[bk%2])}
     $('#ball').style.transform='scale('+(.35+.65*e)+')';
     /* phrases : entrée à 2 s, deux inductions, sortie à 23 s */
     const once=(key,at,fn)=>{if(pt>=at&&!S.said.has(key)){S.said.add(key);fn()}};
-    const ind=(j,at)=>once('i'+j,at,()=>{const n=S.order[j];say('i'+n,C.i[n])});
-    if(BREATH<=20)ind(0,1);
-    else if(BREATH<=45){once('in',1,()=>say('in',C.in));ind(0,9);ind(1,16);once('out',BREATH-7,()=>say('out',C.out))}
-    else{once('in',2,()=>say('in',C.in));for(let j=0;j<Math.floor((BREATH-24)/12.5);j++)ind(j,14+j*12.5);once('out',BREATH-10,()=>say('out',C.out))}}}
+    const put=(key,at,c,x)=>once(key,at,()=>{Q.clip=c;Q.txt=x}),ind=(j,at)=>{const n=mode==='t'?SHORT[S.order[j]%SHORT.length]:S.order[j];put('i'+j,at,'i'+n,C.i[n])};
+    if(BREATH<=20)ind(0,0);
+    else if(BREATH<=45){ind(0,0);ind(1,BREATH/2)}
+    else{for(let j=0;j<Math.floor(BREATH/14);j++)ind(j,j*14)}}}
 /* ---------- pause basse stimulation ---------- */
 let pd=5,R=null;seg('#pd',v=>pd=+v);
-function rest(){audio();wake();R={t0:now(),said:new Set(),len:pd*60};$('#menu').style.display='none';const P=$('#play');P.classList.add('on','breath','rest');P.classList.remove('work');$('#phase').textContent='PAUSE';$('#line').textContent='';$('#cyc').textContent='';brownOn(.3);bell();cancelAnimationFrame(raf);restLoop()}
+function rest(){audio();wake();R={t0:now()+4,said:new Set(),len:pd*60,bk:-1};Q.clip=null;$('#menu').style.display='none';const P=$('#play');P.classList.add('on','breath','rest');P.classList.remove('work');$('#phase').textContent='PAUSE';$('#line').textContent='';$('#cyc').textContent='';brownOn(.3);bell();cancelAnimationFrame(raf);restLoop()}
 function restEnd(early){cancelAnimationFrame(raf);brownOn(0);if(!early){bell();say('pend',C.pend)}R=null;setTimeout(()=>{$('#play').classList.remove('on','rest','breath');$('#play').style.filter='';$('#menu').style.display='';try{lock&&lock.release()}catch(e){}$('#sil').pause()},early?0:6000)}
-function restLoop(){raf=requestAnimationFrame(restLoop);if(!R)return;const t=now()-R.t0,p=t/R.len;if(t>=R.len){restEnd(false);return}
+function restLoop(){raf=requestAnimationFrame(restLoop);if(!R)return;const t=now()-R.t0,p=Math.max(0,t)/R.len;if(t<0)return;if(t>=R.len){restEnd(false);return}
   $('#tot').textContent='';$('#count').textContent=mmss(R.len-t);$('#bar').style.width='0';
   /* souffle qui ralentit : 4/6 au début, 5/8 à la fin ; écran qui s'assombrit */
   const a=4+p,b=6+2*p,u=t%(a+b),k=u<a?u/a:1-(u-a)/b,e=.5-.5*Math.cos(Math.PI*k);$('#ball').style.transform='scale('+(.3+.5*e)+')';
+  /* cycles à durée variable : on repère le passage inspire / expire par le signe de la pente */
+  const hh=u<a?0:1;if(hh!==R.bk){R.bk=hh;cue(hh,hh?b:a)}
   $('#play').style.filter='brightness('+(1-.55*Math.min(1,p*1.5))+')';
-  const n=C.p.length,once=(j,at)=>{if(t>=at&&!R.said.has(j)){R.said.add(j);say('p'+j,C.p[j]);setTimeout(()=>{if(R)$('#line').textContent=''},9000)}};
-  once(0,3);for(let j=1;j<n;j++)once(j,R.len*j/n)}
+  const n=C.p.length,once=(j,at)=>{if(t>=at&&!R.said.has(j)){R.said.add(j);Q.clip='p'+j;Q.txt=C.p[j]}};
+  once(0,0);for(let j=1;j<n;j++)once(j,R.len*j/n)}
 $('#gop').onclick=rest;
 $('#go').onclick=start;$('#stop').onclick=()=>{R?restEnd(true):stop(false)};
 $('#skip').onclick=()=>{if(S&&!S.cont)S.p0=elapsed()-(S.phase==='w'?WORK:BREATH)};
