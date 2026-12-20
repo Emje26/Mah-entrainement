@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Relance · range, respire, repars</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#000;color:#eee;font:16px/1.5 -apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden}
+button{font:600 16px/1 inherit;min-height:50px;padding:0 22px;border-radius:999px;border:0;background:#fff;color:#000;cursor:pointer}
+button.g{background:#141414;color:#ddd;border:1px solid rgba(255,255,255,.3);font-weight:500;font-size:14px;min-height:42px;padding:0 14px}
+#menu{position:fixed;inset:0;overflow:auto;padding:28px 22px;max-width:520px;margin:0 auto}
+h1{font:600 40px/1.05 Georgia,serif;margin:0 0 8px}
+p{color:#b9b9b9;margin:0 0 12px;font-size:15px}
+p b{color:#fff}
+.lab{font-size:13px;color:#8a8a8a;margin:14px 0 6px}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg button{flex:1;min-width:64px;background:#141414;color:#aaa;border:1px solid rgba(255,255,255,.2);font-size:14px;min-height:44px;padding:0 6px;font-weight:500}
+.seg button.on{background:#fff;color:#000}
+#go{width:100%;margin-top:22px;min-height:58px;font-size:18px}
+#hist{font-size:13px;color:#777;margin-top:14px}
+#play{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px}
+#play.on{display:flex}
+#top{position:absolute;top:calc(14px + env(safe-area-inset-top,0px));left:16px;right:16px;display:flex;justify-content:space-between;color:#8a8a8a;font-size:14px}
+#phase{font:600 15px/1 inherit;letter-spacing:.25em;color:#8a8a8a;margin-bottom:10px}
+#count{font:600 108px/1 Georgia,serif;font-variant-numeric:tabular-nums}
+#line{font:italic 500 22px/1.35 Georgia,serif;min-height:64px;margin-top:22px;max-width:420px;color:#e6e6e6}
+#ballbox{width:min(70vw,300px);height:min(70vw,300px);display:none;align-items:center;justify-content:center;margin-bottom:8px}
+#ball{width:100%;height:100%;border-radius:50%;background:radial-gradient(circle at 50% 45%,#fff 0%,#dcdcdc 38%,#777 62%,rgba(60,60,60,0) 72%);transform:scale(.35);will-change:transform}
+#play.breath #ballbox{display:flex}
+#play.breath #count{font-size:44px;color:#8a8a8a}
+#play.work{background:#000}
+#play.flash{background:#fff;color:#000}
+#btns{position:absolute;bottom:calc(18px + env(safe-area-inset-bottom,0px));left:0;right:0;display:flex;gap:8px;justify-content:center}
+#play.rest #ball{opacity:.45}#play.rest #line{color:#8a8a8a;font-size:19px}#play.rest #count{font-size:26px;color:#555}#play.rest #phase{color:#555}#play.rest #pause,#play.rest #skip{display:none}
+#bar{position:absolute;top:0;left:0;height:3px;background:#fff;width:0}
+</style>
+<script src="clips.js"></script>
+</head>
+<body>
+<div id="menu">
+  <h1>Relance</h1>
+  <p><b>Tu ranges</b>, sans rien dans les oreilles. Alarme. <b>Tu respires</b> avec la boule pendant que la voix te dit de continuer. Alarme. Tu repars. Et ainsi de suite.</p>
+  <p>Pose le téléphone là où tu l'entends, son monté, écran allumé (il reste allumé tout seul pendant la séance).</p>
+  <div class="lab">Mode</div>
+  <div class="seg" id="md"><button data-v="c" class="on">Souffle continu</button><button data-v="a">Alternance</button></div>
+  <p id="mdx" style="font-size:13px;margin:8px 0 0">La voix te dit « Inspire », « Expire » sans arrêt pendant que tu ranges. Tu n'as jamais besoin de regarder l'écran.</p>
+  <div class="lab">Durée de la séance</div>
+  <div class="seg" id="dur"><button data-v="30">30 min</button><button data-v="60" class="on">1 h</button><button data-v="120">2 h</button><button data-v="180">3 h</button><button data-v="0">Sans fin</button></div>
+  <div id="alt" style="display:none">
+  <div class="lab">Rangement</div>
+  <div class="seg" id="wk"><button data-v="30">30 s</button><button data-v="45" class="on">45 s</button><button data-v="90">1 min 30</button><button data-v="150">2 min 30</button></div>
+  <div class="lab">Respiration</div>
+  <div class="seg" id="bt"><button data-v="15" class="on">15 s</button><button data-v="30">30 s</button><button data-v="90">1 min 30</button></div>
+  </div>
+  <div class="lab">Rythme du souffle</div>
+  <div class="seg" id="br"><button data-v="t" class="on">Tonique</button><button data-v="c">Calme</button></div>
+  <button id="go">Lancer</button>
+  <div class="lab" style="margin-top:26px">Pause basse stimulation (sans écran, sans musique, sans scroll)</div>
+  <div class="seg" id="pd"><button data-v="3">3 min</button><button data-v="5" class="on">5 min</button><button data-v="10">10 min</button></div>
+  <button id="gop" class="g" style="width:100%;margin-top:10px;min-height:52px;font-size:16px">Faire une pause</button>
+  <div id="hist"></div>
+</div>
+<div id="play">
+  <div id="bar"></div>
+  <div id="top"><span id="tot">0:00</span><span id="cyc">Tour 1</span></div>
+  <div id="ballbox"><div id="ball"></div></div>
+  <div id="phase">RANGE</div>
+  <div id="count">0:45</div>
+  <div id="line"></div>
+  <div id="btns"><button class="g" id="pause">Pause</button><button class="g" id="skip">Passer</button><button class="g" id="stop">Arrêter</button></div>
+</div>
+<audio id="sil" src="audio/silence.mp3" loop playsinline></audio>
+<script>
+{
+const $=s=>document.querySelector(s),q=new URLSearchParams(location.search),FAST=+q.get('fast')||1;
+let WORK=45,BREATH=15;const C=window.CLIPS;
+let dur=60,mode='t',cont=true,ctx=null,buf={},S=null,raf=0,lock=null;
+function seg(id,cb){const el=$(id);el.onclick=e=>{const b=e.target.closest('button');if(!b)return;[...el.children].forEach(x=>x.classList.toggle('on',x===b));cb(b.dataset.v)}}
+seg('#md',v=>{cont=v==='c';$('#alt').style.display=cont?'none':'';$('#mdx').textContent=cont?'La voix te dit « Inspire », « Expire » sans arrêt pendant que tu ranges. Tu n\'as jamais besoin de regarder l\'écran.':'Tu ranges sans rien, puis une alarme t\'arrête pour respirer avec la boule et la voix.'});seg('#dur',v=>dur=+v);seg('#wk',v=>{WORK=+v;$('#count').textContent=mmss(WORK)});seg('#bt',v=>BREATH=+v);seg('#br',v=>mode=v);
+const mmss=s=>{s=Math.max(0,Math.ceil(s));const h=Math.floor(s/3600),m=Math.floor(s%3600/60);return (h?h+':'+String(m).padStart(2,'0'):m)+':'+String(s%60).padStart(2,'0')};
+
+async function audio(){if(!ctx){ctx=new(window.AudioContext||window.webkitAudioContext)();
+  const names=['go','in','out','fin','pend','insp','exp',...C.i.map((_,i)=>'i'+i),...C.p.map((_,i)=>'p'+i)];
+  names.forEach(async n=>{try{const r=await fetch('audio/'+n+'.mp3');buf[n]=await ctx.decodeAudioData(await r.arrayBuffer())}catch(e){}})}
+  ctx.resume&&ctx.resume();$('#sil').play().catch(()=>{})}
+/* bruit brun très bas pour la pause */
+let brown=null;function brownOn(v){if(!ctx)return;if(!brown){const n=ctx.createBuffer(1,ctx.sampleRate*5,ctx.sampleRate),d=n.getChannelData(0);let l=0;for(let i=0;i<d.length;i++){const w=Math.random()*2-1;l=(l+.02*w)/1.02;d[i]=l*3.2}
+  const src=ctx.createBufferSource();src.buffer=n;src.loop=true;const lp=ctx.createBiquadFilter();lp.type='lowpass';lp.frequency.value=260;brown=ctx.createGain();brown.gain.value=0;src.connect(lp);lp.connect(brown);brown.connect(ctx.destination);src.start()}
+  brown.gain.setTargetAtTime(v,ctx.currentTime,2)}
+function bell(){if(!ctx)return;const t=ctx.currentTime;[392,523,784].forEach((f,i)=>{const o=ctx.createOscillator(),g=ctx.createGain();o.frequency.value=f;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.25/(i+1),t+.05);g.gain.exponentialRampToValueAtTime(.0001,t+4);o.connect(g);g.connect(ctx.destination);o.start(t);o.stop(t+4.1)})}
+/* petit son qui monte (inspire) ou descend (expire), durée d */
+function sweep(up,d){if(!ctx)return;const t=ctx.currentTime,o=ctx.createOscillator(),g=ctx.createGain();o.type='sine';o.frequency.setValueAtTime(up?196:294,t);o.frequency.linearRampToValueAtTime(up?294:196,t+d);g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(.09,t+.3);g.gain.linearRampToValueAtTime(.0001,t+d);o.connect(g);g.connect(ctx.destination);o.start(t);o.stop(t+d+.05)}
+const SHORT=[0,2,5,6,13];
+function say(n,txt){$('#line').textContent=txt||'';if(!ctx||!buf[n])return;const s=ctx.createBufferSource(),g=ctx.createGain();g.gain.value=1.4;s.buffer=buf[n];s.connect(g);g.connect(ctx.destination);s.start()}
+/* alarme : trois coups de cloche + un coup sourd */
+function alarm(hi){if(!ctx)return;const t=ctx.currentTime;[0,.22,.44].forEach((d,i)=>{[hi?880:587,hi?1320:880].forEach((f,k)=>{const o=ctx.createOscillator(),g=ctx.createGain();o.type='triangle';o.frequency.value=f;g.gain.setValueAtTime(.0001,t+d);g.gain.exponentialRampToValueAtTime(.5/(k+1),t+d+.01);g.gain.exponentialRampToValueAtTime(.0001,t+d+(i===2?1.2:.2));o.connect(g);g.connect(ctx.destination);o.start(t+d);o.stop(t+d+1.3)})});
+  const o=ctx.createOscillator(),g=ctx.createGain();o.frequency.setValueAtTime(140,t);o.frequency.exponentialRampToValueAtTime(40,t+.4);g.gain.setValueAtTime(.8,t);g.gain.exponentialRampToValueAtTime(.0001,t+.5);o.connect(g);g.connect(ctx.destination);o.start(t);o.stop(t+.55);
+  try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch(e){}
+  $('#play').classList.add('flash');setTimeout(()=>$('#play').classList.remove('flash'),350)}
+async function wake(){try{lock=await navigator.wakeLock.request('screen')}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(S&&document.visibilityState==='visible'){wake();ctx&&ctx.resume()}});
+
+const now=()=>performance.now()/1000*FAST;
+function elapsed(){return (S.paused?S.pauseAt:now())-S.t0}
+function setPhase(p){S.phase=p;S.p0=elapsed();S.said=new Set();const P=$('#play');P.classList.toggle('breath',p==='b');P.classList.toggle('work',p==='w');
+  $('#phase').textContent=p==='w'?'RANGE':'RESPIRE';$('#line').textContent='';
+  if(p==='b'){const n=C.i.length,a=[...Array(n).keys()].sort(()=>Math.random()-.5);S.order=a}}
+function start(){audio();wake();S={t0:now(),paused:false,pauseAt:0,cyc:1,done:false,cont,key:-1};$('#menu').style.display='none';$('#play').classList.add('on');setPhase('w');if(cont){$('#play').classList.add('breath');S.t0=now()+3}alarm(true);setTimeout(()=>say('go',C.go),900);cancelAnimationFrame(raf);loop()}
+function stop(fin){if(!S)return;const t=Math.max(0,elapsed()),c=S.cont?S.cyc:S.cyc-(S.phase==='w'?1:0);cancelAnimationFrame(raf);
+  let h=[];try{h=JSON.parse(localStorage.getItem('relance-hist')||'[]')}catch(e){}h.unshift({d:new Date().toLocaleDateString('fr-FR'),m:Math.round(t/60),c,k:S.cont?1:0});h=h.slice(0,8);try{localStorage.setItem('relance-hist',JSON.stringify(h))}catch(e){}
+  if(fin){alarm(true);say('fin',C.fin)}S=null;try{lock&&lock.release()}catch(e){}$('#sil').pause();
+  setTimeout(()=>{$('#play').classList.remove('on');$('#menu').style.display='';hist()},fin?4000:0)}
+function hist(){let h=[];try{h=JSON.parse(localStorage.getItem('relance-hist')||'[]')}catch(e){}$('#hist').textContent=h.length?'Dernières séances : '+h.map(x=>x.d+' · '+x.m+' min · '+x.c+(x.k?' souffles':' tours')).join('  |  '):''}
+function loop(){raf=requestAnimationFrame(loop);if(!S||S.paused)return;const t=elapsed(),pt=t-S.p0,len=S.phase==='w'?WORK:BREATH;
+  if(dur&&t>=dur*60){stop(true);return}
+  if(S.cont){if(t<0)return;const cy=mode==='t'?[3,4]:[4,6],T=cy[0]+cy[1],n=Math.floor(t/T),u=t%T,h=u<cy[0]?0:1,key=n*2+h;
+    $('#tot').textContent=mmss(t);$('#cyc').textContent=n+' souffles';$('#count').textContent=dur?mmss(dur*60-t):mmss(t);$('#bar').style.width=dur?(t/(dur*60)*100)+'%':'0';$('#phase').textContent='RANGE';
+    const k=h?1-(u-cy[0])/cy[1]:u/cy[0],e=.5-.5*Math.cos(Math.PI*k);$('#ball').style.transform='scale('+(.35+.65*e)+')';
+    if(key!==S.key){S.key=key;S.cyc=n+1;if(!h){say('insp','Inspire');sweep(true,cy[0]/FAST)}else{sweep(false,cy[1]/FAST);if(n%8===7){const j=SHORT[Math.floor(n/8)%SHORT.length];say('i'+j,C.i[j])}else say('exp','Expire')}}
+    return}
+  $('#tot').textContent=mmss(t)+(dur?' / '+mmss(dur*60):'');$('#cyc').textContent='Tour '+S.cyc;$('#count').textContent=mmss(len-pt);$('#bar').style.width=(pt/len*100)+'%';
+  if(pt>=len){if(S.phase==='w'){setPhase('b');alarm(false)}else{S.cyc++;setPhase('w');alarm(true)}return}
+  if(S.phase==='b'){const cy=mode==='t'?[2,2]:[4,6],u=pt%(cy[0]+cy[1]),k=u<cy[0]?u/cy[0]:1-(u-cy[0])/cy[1],e=.5-.5*Math.cos(Math.PI*k);
+    $('#ball').style.transform='scale('+(.35+.65*e)+')';
+    /* phrases : entrée à 2 s, deux inductions, sortie à 23 s */
+    const once=(key,at,fn)=>{if(pt>=at&&!S.said.has(key)){S.said.add(key);fn()}};
+    const ind=(j,at)=>once('i'+j,at,()=>{const n=S.order[j];say('i'+n,C.i[n])});
+    if(BREATH<=20)ind(0,1);
+    else if(BREATH<=45){once('in',1,()=>say('in',C.in));ind(0,9);ind(1,16);once('out',BREATH-7,()=>say('out',C.out))}
+    else{once('in',2,()=>say('in',C.in));for(let j=0;j<Math.floor((BREATH-24)/12.5);j++)ind(j,14+j*12.5);once('out',BREATH-10,()=>say('out',C.out))}}}
+/* ---------- pause basse stimulation ---------- */
+let pd=5,R=null;seg('#pd',v=>pd=+v);
+function rest(){audio();wake();R={t0:now(),said:new Set(),len:pd*60};$('#menu').style.display='none';const P=$('#play');P.classList.add('on','breath','rest');P.classList.remove('work');$('#phase').textContent='PAUSE';$('#line').textContent='';$('#cyc').textContent='';brownOn(.3);bell();cancelAnimationFrame(raf);restLoop()}
+function restEnd(early){cancelAnimationFrame(raf);brownOn(0);if(!early){bell();say('pend',C.pend)}R=null;setTimeout(()=>{$('#play').classList.remove('on','rest','breath');$('#play').style.filter='';$('#menu').style.display='';try{lock&&lock.release()}catch(e){}$('#sil').pause()},early?0:6000)}
+function restLoop(){raf=requestAnimationFrame(restLoop);if(!R)return;const t=now()-R.t0,p=t/R.len;if(t>=R.len){restEnd(false);return}
+  $('#tot').textContent='';$('#count').textContent=mmss(R.len-t);$('#bar').style.width='0';
+  /* souffle qui ralentit : 4/6 au début, 5/8 à la fin ; écran qui s'assombrit */
+  const a=4+p,b=6+2*p,u=t%(a+b),k=u<a?u/a:1-(u-a)/b,e=.5-.5*Math.cos(Math.PI*k);$('#ball').style.transform='scale('+(.3+.5*e)+')';
+  $('#play').style.filter='brightness('+(1-.55*Math.min(1,p*1.5))+')';
+  const n=C.p.length,once=(j,at)=>{if(t>=at&&!R.said.has(j)){R.said.add(j);say('p'+j,C.p[j]);setTimeout(()=>{if(R)$('#line').textContent=''},9000)}};
+  once(0,3);for(let j=1;j<n;j++)once(j,R.len*j/n)}
+$('#gop').onclick=rest;
+$('#go').onclick=start;$('#stop').onclick=()=>{R?restEnd(true):stop(false)};
+$('#skip').onclick=()=>{if(S&&!S.cont)S.p0=elapsed()-(S.phase==='w'?WORK:BREATH)};
+$('#pause').onclick=()=>{if(!S)return;if(!S.paused){S.paused=true;S.pauseAt=now();$('#pause').textContent='Reprendre'}else{S.t0+=now()-S.pauseAt;S.paused=false;$('#pause').textContent='Pause';ctx&&ctx.resume()}};
+hist();window.__t={get S(){return S},get R(){return R}};
+}
+</script>
+</body>
+</html>
