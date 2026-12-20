@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rangement éclair · caméra du casque</title>
+<style>
+:root{color-scheme:dark}
+html,body{margin:0;height:100%;background:#03040a;color:#efe9dc;font:16px/1.5 -apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden}
+#card{position:fixed;z-index:10;top:12px;left:12px;width:min(430px,calc(100vw - 24px));max-height:calc(100vh - 24px);overflow:auto;background:rgba(3,4,10,.95);border:1px solid rgba(255,214,0,.5);border-radius:14px;padding:14px 16px}
+#card h1{font:600 26px/1.1 Georgia,serif;margin:0 0 6px}
+#card p{margin:0 0 8px;font-size:14px;color:#c9c6d4}
+#card b{color:#ffd600}
+label{display:block;font-size:13px;color:#9a97a8;margin:8px 0 3px}
+input,select{width:100%;box-sizing:border-box;background:#12141f;color:#efe9dc;border:1px solid rgba(255,255,255,.18);border-radius:10px;padding:10px;font:14px inherit}
+button{font:600 15px/1 inherit;min-height:44px;padding:0 16px;border-radius:999px;border:0;background:#ffd600;color:#03040a;cursor:pointer;margin:6px 6px 0 0}
+button.g{background:#12141f;color:#efe9dc;border:1px solid rgba(255,214,0,.5)}
+#card.min .x{display:none}
+#st{font-size:13px;color:#ffd600;min-height:18px;margin-top:8px}
+#vid{position:fixed;width:2px;height:2px;opacity:0;pointer-events:none;bottom:0;right:0}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/aframe@1.7.1/dist/aframe-master.min.js"></script>
+<script>AFRAME.registerComponent('loop',{tick(t,dt){window.__u&&window.__u(Math.min(dt,100)/1000)}});</script>
+</head>
+<body>
+<div id="card">
+  <h1>Rangement éclair</h1>
+  <div class="x">
+  <p>Le casque filme la pièce, l'IA repère tout ce qui traîne et te sort la séquence la plus rapide. Tu ranges en voyant la cuisine pour de vrai, avec un panneau qui flotte devant toi : étape, objets, destination, chrono.</p>
+  <p><b>1.</b> Active la caméra du casque (Quest 3 ou 3S). <b>2.</b> Entre en VR. <b>3.</b> Regarde chaque zone en désordre et appuie sur la gâchette (une vue par zone, jusqu'à 4). <b>4.</b> Bouton de saisie : analyse.</p>
+  <p><b>Pendant le rangement :</b> gâchette = étape faite. Saisie = vérifier ce qui reste (nouvelle photo, plan recalculé). A ou X = pause. B ou Y = ramener le panneau devant toi.</p>
+  <label for="key">Clé API Anthropic (gardée dans ce casque seulement)</label>
+  <input id="key" type="password" autocomplete="off" placeholder="sk-ant-...">
+  <label for="mdl">Modèle</label>
+  <input id="mdl" value="claude-sonnet-5-5">
+  <label for="camsel">Caméra</label>
+  <select id="camsel"><option value="">Pas encore activée</option></select>
+  </div>
+  <div>
+    <button id="bcam">Activer la caméra</button>
+    <button id="bvr">Entrer en VR</button>
+    <button id="bdemo" class="g x">Plan démo (ta cuisine)</button>
+    <button id="bshot" class="g x">Capturer une vue</button>
+    <button id="ban" class="g x">Analyser</button>
+    <button id="bnext" class="g x">Étape faite</button>
+    <button id="fold" class="g">Replier</button>
+  </div>
+  <div id="st"></div>
+</div>
+<video id="vid" playsinline muted></video>
+<a-scene loop renderer="antialias:true;colorManagement:true" xr-mode-ui="enabled:false" webxr="optionalFeatures:local-floor" loading-screen="dotsColor:#ffd600;backgroundColor:#03040a">
+  <a-entity id="cam" camera look-controls position="0 1.6 0"></a-entity>
+  <a-entity id="hr" laser-controls="hand:right;model:false" raycaster="far:0.1;lineOpacity:0"></a-entity>
+  <a-entity id="hl" laser-controls="hand:left;model:false" raycaster="far:0.1;lineOpacity:0"></a-entity>
+</a-scene>
+<script>
+{
+const $=s=>document.querySelector(s),scene=$('a-scene'),T=THREE,V=$('#vid');
+const MAXV=4,W=1600,H=1100;
+let panel,pc,pt,ctx=null,stream=null;
+/* état : mode idle | busy | run | done */
+const S={mode:'idle',views:[],plan:null,i:0,t0:0,stepT0:0,paused:false,pauseAt:0,msg:'',total0:0};
+
+/* ---------- plan démo : tiré des 3 photos de la cuisine ---------- */
+const DEMO=[
+ {titre:"Libère le sol",min:2,objets:[{nom:"Aspirateur Dyson + tube",vers:"Contre le mur sous la fenêtre (il sert à la fin)"},{nom:"Vieil aspirateur, planches, multiprise",vers:"Coin derrière la poubelle ou placard"},{nom:"Sac d'accessoires d'aspirateur",vers:"Avec le vieil aspirateur"}]},
+ {titre:"Un sac poubelle, un seul tour",min:3,objets:[{nom:"Sacs plastique bleus",vers:"Poubelle ou pliés dans un tiroir"},{nom:"Papiers du pain, emballages, carton",vers:"Poubelle / tri"},{nom:"Poubelle",vers:"Au milieu du passage pendant le rangement"}]},
+ {titre:"Aliments à leur place",min:3,objets:[{nom:"Carottes, légumes, tomates",vers:"Frigo"},{nom:"Pain, baguettes",vers:"Boîte à pain ou sac en tissu"},{nom:"Bouteille de vin, gourde",vers:"Placard"}]},
+ {titre:"Vide l'égouttoir",min:2,objets:[{nom:"Verres, passoire",vers:"Placards"},{nom:"Ustensiles secs",vers:"Pot à ustensiles"}]},
+ {titre:"Vaisselle en une session",min:8,objets:[{nom:"Poêle de la plaque",vers:"Évier, à tremper en premier"},{nom:"Casserole, bol, assiettes, verres, cafetière",vers:"Lavés puis égouttoir"}]},
+ {titre:"Appareils et linge",min:3,objets:[{nom:"Accessoires du Thermomix",vers:"Sur le Thermomix ou dans leur placard"},{nom:"Câble et chargeur qui pendent",vers:"Enroulés, tiroir"},{nom:"Lessive",vers:"Sur ou à côté du lave-linge, rangée"},{nom:"Torchons froissés",vers:"Au sale, un propre suspendu"}]},
+ {titre:"Surfaces, du haut vers le bas",min:4,objets:[{nom:"Plaque à induction",vers:"Éponge puis chiffon sec"},{nom:"Plans de travail, évier",vers:"Miettes vers le sol"}]},
+ {titre:"Sol pour finir",min:5,objets:[{nom:"Aspirateur (déjà sorti)",vers:"Tout le carrelage, coins compris"},{nom:"Serpillière",vers:"Puis aspirateur rangé"}]}
+];
+
+/* ---------- panneau flottant ---------- */
+function wrap(x,t,maxW){const w=String(t).split(' '),L=[];let l='';w.forEach(s=>{const k=l?l+' '+s:s;if(x.measureText(k).width>maxW&&l){L.push(l);l=s}else l=k});if(l)L.push(l);return L}
+function mmss(s){s=Math.max(0,Math.round(s));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')}
+function stepElapsed(){if(!S.plan)return 0;const now=S.paused?S.pauseAt:performance.now();return (now-S.stepT0)/1000}
+function totalElapsed(){const now=S.paused?S.pauseAt:performance.now();return (now-S.t0)/1000}
+function drawView(x,view,objs,X,Y,w,h){
+  const img=view.img,r=Math.min(w/img.width,h/img.height),dw=img.width*r,dh=img.height*r,ox=X+(w-dw)/2,oy=Y+(h-dh)/2;
+  x.drawImage(img,ox,oy,dw,dh);x.lineWidth=6;x.strokeStyle='#ffd600';x.fillStyle='#ffd600';x.font='600 28px sans-serif';
+  objs.forEach((o,k)=>{if(!o.box)return;const [bx,by,bw,bh]=o.box;const rx=ox+bx*dw,ry=oy+by*dh;x.strokeRect(rx,ry,bw*dw,bh*dh);
+    x.beginPath();x.arc(rx+4,ry+4,22,0,7);x.fill();x.fillStyle='#03040a';x.textAlign='center';x.textBaseline='middle';x.fillText(k+1,rx+4,ry+5);x.fillStyle='#ffd600'});x.textAlign='left';x.textBaseline='alphabetic'}
+function draw(){if(!pc)return;const x=pc.getContext('2d');x.clearRect(0,0,W,H);
+  x.fillStyle='rgba(6,7,14,.88)';x.beginPath();x.roundRect(0,0,W,H,36);x.fill();x.lineWidth=4;x.strokeStyle='#ffd600';x.stroke();
+  x.textAlign='left';x.textBaseline='alphabetic';
+  if(S.mode==='idle'||S.mode==='busy'){
+    x.fillStyle='#ffd600';x.font='600 64px Georgia,serif';x.fillText('Rangement éclair',60,110);
+    x.fillStyle='#efe9dc';x.font='40px sans-serif';
+    const L=S.mode==='busy'?['Analyse en cours...','L\'IA cherche l\'ordre le plus rapide.']:['Regarde une zone en désordre,','gâchette pour la capturer ('+S.views.length+'/'+MAXV+').','Bouton de saisie : lancer l\'analyse.'];
+    L.forEach((l,i)=>x.fillText(l,60,210+i*58));
+    S.views.forEach((v,i)=>{const tw=340,th=255,X=60+i*(tw+30),Y=440;x.drawImage(v.img,X,Y,tw,th);x.strokeStyle='#ffd600';x.lineWidth=3;x.strokeRect(X,Y,tw,th)});
+    x.fillStyle='#ffb4ae';x.font='34px sans-serif';wrap(x,S.msg,W-120).slice(0,4).forEach((l,i)=>x.fillText(l,60,780+i*46));
+  } else if(S.mode==='run'){
+    const st=S.plan[S.i],n=S.plan.length,el=stepElapsed(),lim=st.min*60,over=el>lim;
+    x.fillStyle='#ffd600';x.fillRect(0,0,W*(S.i/n),12);
+    x.fillStyle='#9a97a8';x.font='600 36px sans-serif';x.fillText('ÉTAPE '+(S.i+1)+'/'+n+(S.paused?'  ·  PAUSE':''),60,90);
+    x.textAlign='right';x.fillStyle=over?'#ff5a4e':'#ffd600';x.font='600 96px sans-serif';x.fillText(over?'+'+mmss(el-lim):mmss(lim-el),W-60,120);
+    x.fillStyle='#9a97a8';x.font='30px sans-serif';x.fillText('total '+mmss(totalElapsed()),W-60,165);x.textAlign='left';
+    x.fillStyle='#efe9dc';x.font='600 66px Georgia,serif';wrap(x,st.titre,W-560).slice(0,2).forEach((l,i)=>x.fillText(l,60,180+i*74));
+    const view=bestView(st),listW=view?W*.5:W-120;let y=view?340:360;
+    st.objets.forEach((o,k)=>{if(y>H-60)return;x.fillStyle='#ffd600';x.font='600 38px sans-serif';const nl=wrap(x,(k+1)+'. '+o.nom,listW);nl.forEach(l=>{x.fillText(l,60,y);y+=46});
+      x.fillStyle='#c9c6d4';x.font='32px sans-serif';wrap(x,'→ '+o.vers,listW-30).forEach(l=>{x.fillText(l,90,y);y+=40});y+=20});
+    if(view)drawView(x,view,st.objets.map(o=>o.vue===S.views.indexOf(view)?o:{}),W*.5+110,300,W*.5-160,H-380);
+    x.fillStyle='#9a97a8';x.font='28px sans-serif';x.fillText('Gâchette : étape faite   ·   Saisie : vérifier   ·   A/X : pause',60,H-40);
+    if(S.msg){x.fillStyle='#ffb4ae';x.fillText(S.msg,60,H-84)}
+  } else {
+    x.fillStyle='#ffd600';x.font='600 84px Georgia,serif';x.fillText('Cuisine rangée.',60,160);
+    x.fillStyle='#efe9dc';x.font='46px sans-serif';x.fillText('Temps total : '+mmss(S.total0),60,270);
+    const prev=S.plan.reduce((a,s)=>a+s.min,0);x.fillText('Prévu : '+prev+' min',60,340);
+    x.fillStyle='#9a97a8';x.font='34px sans-serif';x.fillText('Gâchette : nouveau scan',60,440);
+  }
+  pt.needsUpdate=true}
+function bestView(st){if(!S.views.length)return null;const c=S.views.map(()=>0);st.objets.forEach(o=>{if(o.box&&Number.isInteger(o.vue)&&S.views[o.vue])c[o.vue]++});const m=Math.max(...c);return m?S.views[c.indexOf(m)]:null}
+
+/* ---------- son et voix ---------- */
+function audio(){if(ctx){ctx.resume&&ctx.resume();return}try{ctx=new(window.AudioContext||window.webkitAudioContext)()}catch(e){ctx=null}}
+function beep(f=660,v=.08,d=.25){if(!ctx)return;const t=ctx.currentTime,o=ctx.createOscillator(),g=ctx.createGain();o.frequency.value=f;g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g);g.connect(ctx.destination);o.start(t);o.stop(t+d)}
+function say(t){try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='fr-FR';u.rate=1.1;speechSynthesis.speak(u)}catch(e){}}
+function sayStep(){const st=S.plan[S.i];say('Étape '+(S.i+1)+'. '+st.titre+'. '+st.objets.map(o=>o.nom+', '+o.vers).join('. '))}
+function status(t){$('#st').textContent=t;S.msg=t;draw()}
+
+/* ---------- caméra du casque ---------- */
+async function camOn(id){try{if(stream)stream.getTracks().forEach(t=>t.stop());
+  const c=id?{deviceId:{exact:id},width:{ideal:1280},height:{ideal:960}}:{facingMode:'environment',width:{ideal:1280},height:{ideal:960}};
+  stream=await navigator.mediaDevices.getUserMedia({video:c,audio:false});V.srcObject=stream;await V.play();
+  const ds=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput'),cur=stream.getVideoTracks()[0].getSettings().deviceId;
+  $('#camsel').innerHTML=ds.map((d,i)=>`<option value="${d.deviceId}" ${d.deviceId===cur?'selected':''}>${d.label||'Caméra '+(i+1)}</option>`).join('');
+  status('Caméra active : '+(stream.getVideoTracks()[0].label||'ok')+'. Tu peux entrer en VR.')}
+ catch(e){status('Caméra refusée ou indisponible ('+e.name+'). Il faut un Quest 3 ou 3S à jour et autoriser « caméras du casque ».')}}
+function shot(){if(S.views.length>=MAXV){status('4 vues max : bouton de saisie pour analyser.');return}
+  if(!stream||V.readyState<2){status('Active d\'abord la caméra.');return}
+  const c=document.createElement('canvas'),k=Math.min(1,1280/V.videoWidth);c.width=Math.round(V.videoWidth*k);c.height=Math.round(V.videoHeight*k);c.getContext('2d').drawImage(V,0,0,c.width,c.height);
+  S.views.push({img:c,b64:c.toDataURL('image/jpeg',.8).split(',')[1]});beep(880,.06,.15);status('Vue '+S.views.length+' capturée.')}
+
+/* ---------- analyse IA ---------- */
+const RULES=`Règles de séquence (vitesse maximale) :
+1. Libérer le sol d'abord pour circuler ; un aspirateur déjà sorti reste sorti, il sert à la fin.
+2. Déchets et emballages en un seul tour avec un seul sac.
+3. Aliments au frigo ou au placard tout de suite.
+4. Vider l'égouttoir avant la vaisselle.
+5. Vaisselle en une seule session.
+6. Regrouper par DESTINATION : tout ce qui va au même endroit dans la même étape, un seul trajet.
+7. Surfaces du haut vers le bas.
+8. Sol en dernier.
+Maximum 8 étapes, durées réalistes en minutes entières.`;
+const FMT=`Réponds UNIQUEMENT avec du JSON valide, sans texte autour :
+{"etapes":[{"titre":"3 à 6 mots","min":2,"objets":[{"nom":"objet visible","vers":"destination concrète et courte","vue":0,"box":[x,y,l,h]}]}]}
+"vue" = index de la photo (0 = première). "box" = rectangle normalisé entre 0 et 1 (x,y = coin haut gauche, l = largeur, h = hauteur) autour de l'objet dans cette photo ; null si pas visible. Tutoiement, français, pas de tiret cadratin.`;
+async function ask(content){const key=$('#key').value.trim();if(!key)throw new Error('Pas de clé API : colle-la dans le menu, ou utilise le plan démo.');
+  const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
+    body:JSON.stringify({model:$('#mdl').value.trim()||'claude-sonnet-5-5',max_tokens:4000,messages:[{role:'user',content}]})});
+  const j=await r.json();if(!r.ok)throw new Error((j.error&&j.error.message)||('Erreur '+r.status));
+  const txt=j.content.filter(c=>c.type==='text').map(c=>c.text).join('');const m=txt.match(/\{[\s\S]*\}/);if(!m)throw new Error('Réponse illisible');
+  const p=JSON.parse(m[0]);if(!p.etapes||!p.etapes.length)throw new Error('Aucune étape renvoyée');
+  return p.etapes.map(e=>({titre:String(e.titre||'Étape'),min:Math.max(1,Math.round(+e.min||2)),objets:(e.objets||[]).map(o=>({nom:String(o.nom||''),vers:String(o.vers||''),vue:Number.isInteger(o.vue)?o.vue:null,box:Array.isArray(o.box)&&o.box.length===4?o.box.map(Number):null}))}))}
+function imgs(views){return views.flatMap((v,i)=>[{type:'text',text:'Photo '+i+' :'},{type:'image',source:{type:'base64',media_type:'image/jpeg',data:v.b64}}])}
+async function analyse(){if(S.mode==='busy')return;if(!S.views.length){status('Capture au moins une vue (gâchette).');return}
+  S.mode='busy';status('');draw();
+  try{const plan=await ask([...imgs(S.views),{type:'text',text:`Ces photos viennent de la caméra de mon casque, dans ma pièce en désordre. Repère tout ce qui traîne et donne-moi la séquence de rangement la plus rapide possible.\n${RULES}\n${FMT}`}]);startPlan(plan)}
+  catch(e){S.mode='idle';status(e.message)}}
+async function verify(){if(S.mode!=='run')return;if(!stream||V.readyState<2){status('Caméra inactive : vérification impossible.');return}
+  const old=S.views;S.views=[];shot();const nv=S.views[0];S.views=old;if(!nv)return;
+  const rest=S.plan.slice(S.i).map((s,k)=>(k+1)+'. '+s.titre+' : '+s.objets.map(o=>o.nom+' → '+o.vers).join(' ; ')).join('\n');
+  status('Vérification...');
+  try{const plan=await ask([...imgs([nv]),{type:'text',text:`Je suis en train de ranger. Voici ce qu'il me restait à faire :\n${rest}\nRegarde cette nouvelle photo, retire ce qui est déjà rangé, ajoute ce que j'avais oublié, et redonne-moi uniquement les étapes restantes dans l'ordre le plus rapide.\n${RULES}\n${FMT}`}]);
+    S.views=[nv];S.plan=S.plan.slice(0,S.i).concat(plan);S.stepT0=performance.now();beep(990,.06,.2);status('Plan recalculé.');sayStep();setTimeout(()=>{S.msg='';draw()},4000)}
+  catch(e){status(e.message)}}
+function startPlan(plan){S.plan=plan;S.i=0;S.mode='run';S.t0=S.stepT0=performance.now();S.paused=false;S.msg='';$('#st').textContent='Plan prêt : '+plan.length+' étapes.';audio();beep(660);beep(990,.06,.3);sayStep();draw()}
+function next(){if(S.mode==='idle'){shot();return}if(S.mode==='done'){S.mode='idle';S.views=[];S.plan=null;status('');return}if(S.mode!=='run'||S.paused)return;
+  S.i++;beep(880,.07,.2);if(S.i>=S.plan.length){S.total0=totalElapsed();S.mode='done';say('Terminé. Cuisine rangée en '+Math.round(S.total0/60)+' minutes.');beep(1320,.08,.6);draw();return}
+  S.stepT0=performance.now();sayStep();draw()}
+function pause(){if(S.mode!=='run')return;if(!S.paused){S.paused=true;S.pauseAt=performance.now()}else{const d=performance.now()-S.pauseAt;S.t0+=d;S.stepT0+=d;S.paused=false}draw()}
+
+/* ---------- placement du panneau ---------- */
+const tv=new T.Vector3(),tq=new T.Quaternion(),fw=new T.Vector3();
+function align(){if(!panel)return;const c=$('#cam').object3D;c.getWorldPosition(tv);c.getWorldDirection(fw);fw.y=0;if(fw.lengthSq()<1e-4)fw.set(0,0,1);fw.normalize();
+  /* getWorldDirection d'une caméra pointe vers l'arrière */
+  panel.position.set(tv.x-fw.x*1.3,tv.y-.12,tv.z-fw.z*1.3);panel.lookAt(tv.x,tv.y-.12,tv.z)}
+
+/* ---------- boucle ---------- */
+let acc=0,lastBeep=-1;
+window.__u=dt=>{acc+=dt;if(acc<.25)return;acc=0;if(S.mode==='run'&&!S.paused){const st=S.plan[S.i],left=st.min*60-stepElapsed();
+  if(left<=0&&lastBeep!==S.i){lastBeep=S.i;beep(440,.08,.4)}}if(S.mode==='run'||S.mode==='busy')draw()};
+
+function init(){
+  pc=document.createElement('canvas');pc.width=W;pc.height=H;pt=new T.CanvasTexture(pc);pt.colorSpace=T.SRGBColorSpace;pt.anisotropy=4;
+  panel=new T.Mesh(new T.PlaneGeometry(1.1,1.1*H/W),new T.MeshBasicMaterial({map:pt,transparent:true,toneMapped:false,depthWrite:false}));
+  scene.object3D.add(panel);panel.position.set(0,1.48,-1.3);draw();
+  try{$('#key').value=localStorage.getItem('rg-key')||'';$('#mdl').value=localStorage.getItem('rg-mdl')||$('#mdl').value}catch(e){}
+  $('#key').onchange=()=>{try{localStorage.setItem('rg-key',$('#key').value.trim())}catch(e){}};
+  $('#mdl').onchange=()=>{try{localStorage.setItem('rg-mdl',$('#mdl').value.trim())}catch(e){}};
+  $('#camsel').onchange=e=>camOn(e.target.value);
+  $('#bcam').onclick=()=>{audio();camOn()};
+  $('#bvr').onclick=async()=>{audio();try{if(navigator.xr&&await navigator.xr.isSessionSupported('immersive-ar'))await scene.enterAR();else await scene.enterVR()}catch(e){status('Entrée en VR impossible : '+e.message)}};
+  $('#bdemo').onclick=()=>{S.views=[];startPlan(JSON.parse(JSON.stringify(DEMO)))};
+  $('#bshot').onclick=()=>{audio();shot()};$('#ban').onclick=()=>{audio();analyse()};$('#bnext').onclick=()=>{audio();next()};
+  $('#fold').onclick=()=>{$('#card').classList.toggle('min');$('#fold').textContent=$('#card').classList.contains('min')?'Aide':'Replier'};
+  [$('#hr'),$('#hl')].forEach(h=>{h.addEventListener('triggerdown',()=>{audio();next()});
+    h.addEventListener('gripdown',()=>{audio();S.mode==='run'?verify():analyse()});
+    ['abuttondown','xbuttondown'].forEach(ev=>h.addEventListener(ev,pause));
+    ['bbuttondown','ybuttondown'].forEach(ev=>h.addEventListener(ev,align))});
+  addEventListener('keydown',e=>{if(e.code==='Space'){e.preventDefault();next()}if(e.code==='KeyP')pause()});
+  scene.addEventListener('enter-vr',()=>{setTimeout(align,600)});
+  window.__t={S,next,startPlan,draw,DEMO}}
+if(scene.hasLoaded)init();else scene.addEventListener('loaded',init);
+}
+</script>
+</body>
+</html>
