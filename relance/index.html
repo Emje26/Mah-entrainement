@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Relance · range 2:30, respire 1:30</title>
+<title>Relance · range 1:30, respire 30 s</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;background:#000;color:#eee;font:16px/1.5 -apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden}
@@ -39,11 +39,11 @@ p b{color:#fff}
 <body>
 <div id="menu">
   <h1>Relance</h1>
-  <p><b>2 min 30 tu ranges</b>, sans rien dans les oreilles. Alarme. <b>1 min 30 tu respires</b> avec la boule pendant que la voix te répète de continuer. Alarme. Tu repars. Et ainsi de suite.</p>
+  <p><b>1 min 30 tu ranges</b>, sans rien dans les oreilles. Alarme. <b>30 secondes tu respires</b> avec la boule pendant que la voix te répète de continuer. Alarme. Tu repars. Et ainsi de suite.</p>
   <p>Pose le téléphone là où tu l'entends, son monté, écran allumé (il reste allumé tout seul pendant la séance).</p>
   <div class="lab">Durée de la séance</div>
   <div class="seg" id="dur"><button data-v="30">30 min</button><button data-v="60" class="on">1 h</button><button data-v="120">2 h</button><button data-v="180">3 h</button><button data-v="0">Sans fin</button></div>
-  <div class="lab">Souffle pendant la minute 30</div>
+  <div class="lab">Souffle pendant les 30 secondes</div>
   <div class="seg" id="br"><button data-v="t" class="on">Tonique (2 s / 2 s)</button><button data-v="c">Calme (4 s / 6 s)</button></div>
   <button id="go">Lancer</button>
   <div id="hist"></div>
@@ -53,7 +53,7 @@ p b{color:#fff}
   <div id="top"><span id="tot">0:00</span><span id="cyc">Tour 1</span></div>
   <div id="ballbox"><div id="ball"></div></div>
   <div id="phase">RANGE</div>
-  <div id="count">2:30</div>
+  <div id="count">1:30</div>
   <div id="line"></div>
   <div id="btns"><button class="g" id="pause">Pause</button><button class="g" id="skip">Passer</button><button class="g" id="stop">Arrêter</button></div>
 </div>
@@ -61,7 +61,7 @@ p b{color:#fff}
 <script>
 {
 const $=s=>document.querySelector(s),q=new URLSearchParams(location.search),FAST=+q.get('fast')||1;
-const WORK=150,BREATH=90,C=window.CLIPS;
+const WORK=90,BREATH=30,C=window.CLIPS;
 let dur=60,mode='t',ctx=null,buf={},S=null,raf=0,lock=null;
 function seg(id,cb){const el=$(id);el.onclick=e=>{const b=e.target.closest('button');if(!b)return;[...el.children].forEach(x=>x.classList.toggle('on',x===b));cb(b.dataset.v)}}
 seg('#dur',v=>dur=+v);seg('#br',v=>mode=v);
@@ -97,9 +97,9 @@ function loop(){raf=requestAnimationFrame(loop);if(!S||S.paused)return;const t=e
   if(pt>=len){if(S.phase==='w'){setPhase('b');alarm(false)}else{S.cyc++;setPhase('w');alarm(true)}return}
   if(S.phase==='b'){const cy=mode==='t'?[2,2]:[4,6],u=pt%(cy[0]+cy[1]),k=u<cy[0]?u/cy[0]:1-(u-cy[0])/cy[1],e=.5-.5*Math.cos(Math.PI*k);
     $('#ball').style.transform='scale('+(.35+.65*e)+')';
-    /* phrases : entrée à 2 s, une induction toutes les 12 s, sortie à 80 s */
+    /* phrases : entrée à 2 s, deux inductions, sortie à 23 s */
     const once=(key,at,fn)=>{if(pt>=at&&!S.said.has(key)){S.said.add(key);fn()}};
-    once('in',2,()=>say('in',C.in));for(let j=0;j<5;j++)once('i'+j,14+j*12.5,()=>{const n=S.order[j];say('i'+n,C.i[n])});once('out',80,()=>say('out',C.out))}}
+    once('in',1,()=>say('in',C.in));for(let j=0;j<2;j++)once('i'+j,9+j*7,()=>{const n=S.order[j];say('i'+n,C.i[n])});once('out',23,()=>say('out',C.out))}}
 $('#go').onclick=start;$('#stop').onclick=()=>stop(false);
 $('#skip').onclick=()=>{if(S)S.p0=elapsed()-(S.phase==='w'?WORK:BREATH)};
 $('#pause').onclick=()=>{if(!S)return;if(!S.paused){S.paused=true;S.pauseAt=now();$('#pause').textContent='Reprendre'}else{S.t0+=now()-S.pauseAt;S.paused=false;$('#pause').textContent='Pause';ctx&&ctx.resume()}};
