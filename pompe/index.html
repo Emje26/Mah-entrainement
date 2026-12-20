@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Pompe · une vague, puis tu fonces</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#000;color:#eee;font:16px/1.5 -apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden}
+button{font:600 16px/1 inherit;min-height:50px;padding:0 22px;border-radius:999px;border:0;background:#fff;color:#000;cursor:pointer}
+button.g{background:#141414;color:#ddd;border:1px solid rgba(255,255,255,.3);font-weight:500;font-size:14px;min-height:42px;padding:0 14px}
+#menu{position:fixed;inset:0;overflow:auto;padding:28px 22px;max-width:520px;margin:0 auto}
+h1{font:600 44px/1.05 Georgia,serif;margin:0 0 8px}
+p{color:#b9b9b9;margin:0 0 12px;font-size:15px}p b{color:#fff}
+.lab{font-size:13px;color:#8a8a8a;margin:14px 0 6px}
+.seg{display:flex;gap:6px}.seg button{flex:1;background:#141414;color:#aaa;border:1px solid rgba(255,255,255,.2);font-size:14px;min-height:44px;padding:0 6px;font-weight:500}.seg button.on{background:#fff;color:#000}
+#go{width:100%;margin-top:22px;min-height:58px;font-size:18px}
+#hist{font-size:13px;color:#777;margin-top:14px}
+#play{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px}
+#play.on{display:flex}#play.flash{background:#fff;color:#000}
+#top{position:absolute;top:calc(14px + env(safe-area-inset-top,0px));left:16px;right:16px;display:flex;justify-content:space-between;color:#8a8a8a;font-size:14px}
+#ballbox{width:min(72vw,310px);height:min(72vw,310px);display:flex;align-items:center;justify-content:center;margin-bottom:6px}
+#ball{width:100%;height:100%;border-radius:50%;background:radial-gradient(circle at 50% 45%,#fff 0%,#e4e4e4 40%,#777 62%,rgba(60,60,60,0) 72%);transform:scale(.3);will-change:transform}
+#phase{font:600 15px/1 inherit;letter-spacing:.25em;color:#8a8a8a;margin-bottom:10px}
+#count{font:600 104px/1 Georgia,serif;font-variant-numeric:tabular-nums}
+#line{font:italic 500 21px/1.35 Georgia,serif;min-height:60px;margin-top:18px;max-width:420px;color:#e6e6e6}
+#play.work #ballbox{display:none}
+#play.work #count{font-size:112px}
+#btns{position:absolute;bottom:calc(18px + env(safe-area-inset-bottom,0px));left:0;right:0;display:flex;gap:8px;justify-content:center}
+#bar{position:absolute;top:0;left:0;height:3px;background:#fff;width:0}
+</style>
+<script src="clips.js"></script>
+</head>
+<body>
+<div id="menu">
+  <h1>Pompe</h1>
+  <p><b>Une vague de souffle de 1 min 30</b> pour te remettre au maximum, puis tu travailles. Avant que l'effet retombe, le téléphone sonne et la vague repart. Tu restes en haut toute la séance.</p>
+  <p><b>Assis ou allongé pendant la vague.</b> Le téléphone te laisse 10 secondes pour t'asseoir avant chaque départ.</p>
+  <div class="lab">Fenêtre de travail entre deux vagues</div>
+  <div class="seg" id="win"><button data-v="20">20 min</button><button data-v="30" class="on">30 min</button><button data-v="45">45 min</button></div>
+  <div class="lab">Respirations par vague</div>
+  <div class="seg" id="nb"><button data-v="25">25</button><button data-v="30" class="on">30</button><button data-v="35">35</button></div>
+  <button id="go">Lancer</button>
+  <div id="hist"></div>
+</div>
+<div id="play">
+  <div id="bar"></div>
+  <div id="top"><span id="tot">0:00</span><span id="cyc"></span></div>
+  <div id="ballbox"><div id="ball"></div></div>
+  <div id="phase"></div>
+  <div id="count"></div>
+  <div id="line"></div>
+  <div id="btns"><button class="g" id="now">Vague maintenant</button><button class="g" id="stop">Arrêter</button></div>
+</div>
+<audio id="sil" src="audio/silence.mp3" loop playsinline></audio>
+<script>
+{
+const $=s=>document.querySelector(s),q=new URLSearchParams(location.search),FAST=+q.get('fast')||1,C=window.CLIPS,PER=1.6;
+let win=30,nb=30,ctx=null,buf={},noiseBuf,S=null,raf=0,lock=null;
+function seg(id,cb){const el=$(id);el.onclick=e=>{const b=e.target.closest('button');if(!b)return;[...el.children].forEach(x=>x.classList.toggle('on',x===b));cb(+b.dataset.v)}}
+seg('#win',v=>win=v);seg('#nb',v=>nb=v);
+const mmss=s=>{s=Math.max(0,Math.ceil(s));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')},ease=x=>{x=Math.min(1,Math.max(0,x));return x*x*(3-2*x)};
+function audio(){if(!ctx){ctx=new(window.AudioContext||window.webkitAudioContext)();noiseBuf=ctx.createBuffer(1,ctx.sampleRate*3,ctx.sampleRate);const d=noiseBuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+  Object.keys(C).forEach(async n=>{try{const r=await fetch('audio/'+n+'.mp3');buf[n]=await ctx.decodeAudioData(await r.arrayBuffer())}catch(e){}})}
+  ctx.resume&&ctx.resume();$('#sil').play().catch(()=>{})}
+function say(n){$('#line').textContent=C[n]||'';if(!ctx||!buf[n])return;const s=ctx.createBufferSource(),g=ctx.createGain();g.gain.value=1.5;s.buffer=buf[n];s.connect(g);g.connect(ctx.destination);s.start()}
+function breath(up,d,v){if(!ctx)return;const t=ctx.currentTime,s=ctx.createBufferSource(),f=ctx.createBiquadFilter(),g=ctx.createGain();s.buffer=noiseBuf;s.loop=true;f.type='bandpass';f.Q.value=1.1;f.frequency.setValueAtTime(up?500:2200,t);f.frequency.exponentialRampToValueAtTime(up?2600:420,t+d);
+  g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(v,t+d*(up?.55:.12));g.gain.exponentialRampToValueAtTime(.0001,t+d);s.connect(f);f.connect(g);g.connect(ctx.destination);s.start(t,Math.random()*2);s.stop(t+d+.05)}
+function kick(v){if(!ctx)return;const t=ctx.currentTime,o=ctx.createOscillator(),g=ctx.createGain();o.frequency.setValueAtTime(150,t);o.frequency.exponentialRampToValueAtTime(38,t+.28);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0001,t+.38);o.connect(g);g.connect(ctx.destination);o.start(t);o.stop(t+.4)}
+function alarm(){if(!ctx)return;const t=ctx.currentTime;[0,.22,.44].forEach((d,i)=>{[880,1320].forEach((f,k)=>{const o=ctx.createOscillator(),g=ctx.createGain();o.type='triangle';o.frequency.value=f;g.gain.setValueAtTime(.0001,t+d);g.gain.exponentialRampToValueAtTime(.5/(k+1),t+d+.01);g.gain.exponentialRampToValueAtTime(.0001,t+d+(i===2?1.2:.2));o.connect(g);g.connect(ctx.destination);o.start(t+d);o.stop(t+d+1.3)})});kick(.9);
+  try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch(e){}$('#play').classList.add('flash');setTimeout(()=>$('#play').classList.remove('flash'),350)}
+async function wake(){try{lock=await navigator.wakeLock.request('screen')}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(S&&document.visibilityState==='visible'){wake();ctx&&ctx.resume()}});
+const now=()=>performance.now()/1000*FAST;
+/* phases : sit (10 s) → hv (nb × 1,6 s) → hold (inspire 3 s + bloque 15 s) → rel (5 s) → work (fenêtre) → sit … */
+function set(p){S.ph=p;S.p0=now();S.key='';S.said={};const P=$('#play');P.classList.toggle('work',p==='work');$('#line').textContent='';
+  if(p==='sit'){alarm();setTimeout(()=>say('sit'),700/FAST);$('#phase').textContent='ASSIEDS-TOI'}
+  if(p==='hv'){S.wave++;say('go');$('#phase').textContent='RESPIRE'}
+  if(p==='hold'){say('hold');breath(true,3/FAST,.7);kick(.8);$('#phase').textContent='BLOQUE'}
+  if(p==='rel'){say('rel');breath(false,4/FAST,.5);$('#phase').textContent='RELÂCHE'}
+  if(p==='work'){setTimeout(()=>{if(S&&S.ph==='work')say('fonce')},1500/FAST);$('#phase').textContent='FONCE'}}
+function start(){audio();wake();S={t0:now(),wave:0};$('#menu').style.display='none';$('#play').classList.add('on');set('sit');cancelAnimationFrame(raf);loop()}
+function stop(){if(!S)return;cancelAnimationFrame(raf);let h=[];try{h=JSON.parse(localStorage.getItem('pompe-hist')||'[]')}catch(e){}h.unshift({d:new Date().toLocaleDateString('fr-FR'),m:Math.round((now()-S.t0)/60),w:S.wave});try{localStorage.setItem('pompe-hist',JSON.stringify(h.slice(0,8)))}catch(e){}
+  S=null;try{lock&&lock.release()}catch(e){}$('#sil').pause();$('#play').classList.remove('on');$('#menu').style.display='';hist()}
+function hist(){let h=[];try{h=JSON.parse(localStorage.getItem('pompe-hist')||'[]')}catch(e){}$('#hist').textContent=h.length?'Dernières séances : '+h.map(x=>x.d+' · '+x.m+' min · '+x.w+' vagues').join('  |  '):''}
+function loop(){raf=requestAnimationFrame(loop);if(!S)return;const t=now()-S.p0,B=$('#ball');$('#tot').textContent=mmss(now()-S.t0);$('#cyc').textContent=S.wave?'Vague '+S.wave:'';
+  if(S.ph==='sit'){$('#count').textContent=Math.ceil(10-t);B.style.transform='scale(.3)';$('#bar').style.width='0';if(t>=10)set('hv')}
+  else if(S.ph==='hv'){const k=t/PER,idx=Math.min(nb-1,Math.floor(k)),ph=k-Math.floor(k),inh=ph<.55,e=inh?ease(ph/.55):1-ease((ph-.55)/.45);B.style.transform='scale('+(.3+.7*e)+')';$('#count').textContent=nb-idx;$('#bar').style.width=(k/nb*100)+'%';
+    const key=idx+(inh?'i':'o');if(key!==S.key){S.key=key;if(inh){breath(true,PER*.55/FAST,.6);kick(.6)}else breath(false,PER*.45/FAST,.45);
+      if(!inh){const b=idx+1;if(b%10===0&&b<nb-2)say('d'+b);else if(b%10===5&&b<nb-4)say('p'+((b-5)/10%3));else if(b===nb-3)say('last')}}
+    if(k>=nb)set('hold')}
+  else if(S.ph==='hold'){B.style.transform='scale('+(t<3?.3+.75*ease(t/3):1.05+.02*Math.sin(t*9))+')';$('#count').textContent=t<3?'':Math.ceil(18-t);$('#bar').style.width=(t/18*100)+'%';if(t>=8&&!S.said.t){S.said.t=1;say('tiens')}if(t>=18)set('rel')}
+  else if(S.ph==='rel'){B.style.transform='scale('+(1.05-.75*ease(t/4))+')';$('#count').textContent='';if(t>=5)set('work')}
+  else{const L=win*60;$('#count').textContent=mmss(L-t);$('#bar').style.width=(t/L*100)+'%';if(t>=L)set('sit')}}
+$('#go').onclick=start;$('#stop').onclick=stop;$('#now').onclick=()=>{if(S&&S.ph==='work')set('sit')};
+hist();window.__t={get S(){return S}};
+}
+</script>
+</body>
+</html>
