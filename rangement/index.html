@@ -20,19 +20,17 @@ button.g{background:#12141f;color:#efe9dc;border:1px solid rgba(255,214,0,.5)}
 #vid{position:fixed;width:2px;height:2px;opacity:0;pointer-events:none;bottom:0;right:0}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/aframe@1.7.1/dist/aframe-master.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js"></script>
 <script>AFRAME.registerComponent('loop',{tick(t,dt){window.__u&&window.__u(Math.min(dt,100)/1000)}});</script>
 </head>
 <body>
 <div id="card">
   <h1>Rangement éclair</h1>
   <div class="x">
-  <p>Le casque filme la pièce, l'IA repère tout ce qui traîne et te sort la séquence la plus rapide. Tu ranges en voyant la cuisine pour de vrai, avec un panneau qui flotte devant toi : étape, objets, destination, chrono.</p>
-  <p><b>1.</b> Active la caméra du casque (Quest 3 ou 3S). <b>2.</b> Entre en VR. <b>3.</b> Regarde chaque zone en désordre et appuie sur la gâchette (une vue par zone, jusqu'à 4). <b>4.</b> Bouton de saisie : analyse.</p>
-  <p><b>Pendant le rangement :</b> gâchette = étape faite. Saisie = vérifier ce qui reste (nouvelle photo, plan recalculé). A ou X = pause. B ou Y = ramener le panneau devant toi.</p>
-  <label for="key">Clé API Anthropic (gardée dans ce casque seulement)</label>
-  <input id="key" type="password" autocomplete="off" placeholder="sk-ant-...">
-  <label for="mdl">Modèle</label>
-  <input id="mdl" value="claude-sonnet-5-5">
+  <p>Le casque filme la pièce, un détecteur d'objets tourne directement dans le casque (aucune clé, rien n'est envoyé) et te sort la séquence la plus rapide. Tu ranges en voyant la cuisine pour de vrai, avec un panneau qui flotte devant toi : étape, objets, destination, chrono.</p>
+  <p><b>1.</b> Active la caméra du casque (Quest 3 ou 3S). <b>2.</b> Entre en VR. <b>3.</b> Gâchette : scan de 15 secondes, tourne lentement la tête vers chaque zone en désordre. Le plan arrive tout seul.</p>
+  <p><b>Pendant le rangement :</b> gâchette = étape faite. Saisie = nouveau scan de ce qui reste, plan recalculé. A ou X = pause. B ou Y = ramener le panneau devant toi.</p>
   <label for="camsel">Caméra</label>
   <select id="camsel"><option value="">Pas encore activée</option></select>
   </div>
@@ -40,8 +38,7 @@ button.g{background:#12141f;color:#efe9dc;border:1px solid rgba(255,214,0,.5)}
     <button id="bcam">Activer la caméra</button>
     <button id="bvr">Entrer en VR</button>
     <button id="bdemo" class="g x">Plan démo (ta cuisine)</button>
-    <button id="bshot" class="g x">Capturer une vue</button>
-    <button id="ban" class="g x">Analyser</button>
+    <button id="bshot" class="g x">Scanner (15 s)</button>
     <button id="bnext" class="g x">Étape faite</button>
     <button id="fold" class="g">Replier</button>
   </div>
@@ -81,7 +78,7 @@ function totalElapsed(){const now=S.paused?S.pauseAt:performance.now();return (n
 function drawView(x,view,objs,X,Y,w,h){
   const img=view.img,r=Math.min(w/img.width,h/img.height),dw=img.width*r,dh=img.height*r,ox=X+(w-dw)/2,oy=Y+(h-dh)/2;
   x.drawImage(img,ox,oy,dw,dh);x.lineWidth=6;x.strokeStyle='#ffd600';x.fillStyle='#ffd600';x.font='600 28px sans-serif';
-  objs.forEach((o,k)=>{if(!o.box)return;const [bx,by,bw,bh]=o.box;const rx=ox+bx*dw,ry=oy+by*dh;x.strokeRect(rx,ry,bw*dw,bh*dh);
+  objs.forEach((o,k)=>{if(!o.box)return;(o.boxes||[o.box]).forEach(b=>x.strokeRect(ox+b[0]*dw,oy+b[1]*dh,b[2]*dw,b[3]*dh));const [bx,by]=o.box;const rx=ox+bx*dw,ry=oy+by*dh;
     x.beginPath();x.arc(rx+4,ry+4,22,0,7);x.fill();x.fillStyle='#03040a';x.textAlign='center';x.textBaseline='middle';x.fillText(k+1,rx+4,ry+5);x.fillStyle='#ffd600'});x.textAlign='left';x.textBaseline='alphabetic'}
 function draw(){if(!pc)return;const x=pc.getContext('2d');x.clearRect(0,0,W,H);
   x.fillStyle='rgba(6,7,14,.88)';x.beginPath();x.roundRect(0,0,W,H,36);x.fill();x.lineWidth=4;x.strokeStyle='#ffd600';x.stroke();
@@ -89,8 +86,9 @@ function draw(){if(!pc)return;const x=pc.getContext('2d');x.clearRect(0,0,W,H);
   if(S.mode==='idle'||S.mode==='busy'){
     x.fillStyle='#ffd600';x.font='600 64px Georgia,serif';x.fillText('Rangement éclair',60,110);
     x.fillStyle='#efe9dc';x.font='40px sans-serif';
-    const L=S.mode==='busy'?['Analyse en cours...','L\'IA cherche l\'ordre le plus rapide.']:['Regarde une zone en désordre,','gâchette pour la capturer ('+S.views.length+'/'+MAXV+').','Bouton de saisie : lancer l\'analyse.'];
-    L.forEach((l,i)=>x.fillText(l,60,210+i*58));
+    const left=Math.max(0,(SCAN.dur-(performance.now()-SCAN.t0))/1000);
+    const L=S.mode==='busy'?['Scan : '+Math.ceil(left)+' s. Tourne lentement la tête.',Object.keys(SCAN.found).map(k=>SCAN.found[k].n+' '+CL[k][0].toLowerCase()).join(', ')||'Rien encore...']:['Gâchette : scan de 15 secondes.','Tourne lentement la tête vers','chaque zone en désordre.'];
+    L.forEach((l,i)=>wrap(x,l,W-120).slice(0,3).forEach((w,j)=>x.fillText(w,60,210+i*58+j*50)));
     S.views.forEach((v,i)=>{const tw=340,th=255,X=60+i*(tw+30),Y=440;x.drawImage(v.img,X,Y,tw,th);x.strokeStyle='#ffd600';x.lineWidth=3;x.strokeRect(X,Y,tw,th)});
     x.fillStyle='#ffb4ae';x.font='34px sans-serif';wrap(x,S.msg,W-120).slice(0,4).forEach((l,i)=>x.fillText(l,60,780+i*46));
   } else if(S.mode==='run'){
@@ -130,45 +128,53 @@ async function camOn(id){try{if(stream)stream.getTracks().forEach(t=>t.stop());
   $('#camsel').innerHTML=ds.map((d,i)=>`<option value="${d.deviceId}" ${d.deviceId===cur?'selected':''}>${d.label||'Caméra '+(i+1)}</option>`).join('');
   status('Caméra active : '+(stream.getVideoTracks()[0].label||'ok')+'. Tu peux entrer en VR.')}
  catch(e){status('Caméra refusée ou indisponible ('+e.name+'). Il faut un Quest 3 ou 3S à jour et autoriser « caméras du casque ».')}}
-function shot(){if(S.views.length>=MAXV){status('4 vues max : bouton de saisie pour analyser.');return}
-  if(!stream||V.readyState<2){status('Active d\'abord la caméra.');return}
-  const c=document.createElement('canvas'),k=Math.min(1,1280/V.videoWidth);c.width=Math.round(V.videoWidth*k);c.height=Math.round(V.videoHeight*k);c.getContext('2d').drawImage(V,0,0,c.width,c.height);
-  S.views.push({img:c,b64:c.toDataURL('image/jpeg',.8).split(',')[1]});beep(880,.06,.15);status('Vue '+S.views.length+' capturée.')}
-
-/* ---------- analyse IA ---------- */
-const RULES=`Règles de séquence (vitesse maximale) :
-1. Libérer le sol d'abord pour circuler ; un aspirateur déjà sorti reste sorti, il sert à la fin.
-2. Déchets et emballages en un seul tour avec un seul sac.
-3. Aliments au frigo ou au placard tout de suite.
-4. Vider l'égouttoir avant la vaisselle.
-5. Vaisselle en une seule session.
-6. Regrouper par DESTINATION : tout ce qui va au même endroit dans la même étape, un seul trajet.
-7. Surfaces du haut vers le bas.
-8. Sol en dernier.
-Maximum 8 étapes, durées réalistes en minutes entières.`;
-const FMT=`Réponds UNIQUEMENT avec du JSON valide, sans texte autour :
-{"etapes":[{"titre":"3 à 6 mots","min":2,"objets":[{"nom":"objet visible","vers":"destination concrète et courte","vue":0,"box":[x,y,l,h]}]}]}
-"vue" = index de la photo (0 = première). "box" = rectangle normalisé entre 0 et 1 (x,y = coin haut gauche, l = largeur, h = hauteur) autour de l'objet dans cette photo ; null si pas visible. Tutoiement, français, pas de tiret cadratin.`;
-async function ask(content){const key=$('#key').value.trim();if(!key)throw new Error('Pas de clé API : colle-la dans le menu, ou utilise le plan démo.');
-  const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
-    body:JSON.stringify({model:$('#mdl').value.trim()||'claude-sonnet-5-5',max_tokens:4000,messages:[{role:'user',content}]})});
-  const j=await r.json();if(!r.ok)throw new Error((j.error&&j.error.message)||('Erreur '+r.status));
-  const txt=j.content.filter(c=>c.type==='text').map(c=>c.text).join('');const m=txt.match(/\{[\s\S]*\}/);if(!m)throw new Error('Réponse illisible');
-  const p=JSON.parse(m[0]);if(!p.etapes||!p.etapes.length)throw new Error('Aucune étape renvoyée');
-  return p.etapes.map(e=>({titre:String(e.titre||'Étape'),min:Math.max(1,Math.round(+e.min||2)),objets:(e.objets||[]).map(o=>({nom:String(o.nom||''),vers:String(o.vers||''),vue:Number.isInteger(o.vue)?o.vue:null,box:Array.isArray(o.box)&&o.box.length===4?o.box.map(Number):null}))}))}
-function imgs(views){return views.flatMap((v,i)=>[{type:'text',text:'Photo '+i+' :'},{type:'image',source:{type:'base64',media_type:'image/jpeg',data:v.b64}}])}
-async function analyse(){if(S.mode==='busy')return;if(!S.views.length){status('Capture au moins une vue (gâchette).');return}
-  S.mode='busy';status('');draw();
-  try{const plan=await ask([...imgs(S.views),{type:'text',text:`Ces photos viennent de la caméra de mon casque, dans ma pièce en désordre. Repère tout ce qui traîne et donne-moi la séquence de rangement la plus rapide possible.\n${RULES}\n${FMT}`}]);startPlan(plan)}
-  catch(e){S.mode='idle';status(e.message)}}
-async function verify(){if(S.mode!=='run')return;if(!stream||V.readyState<2){status('Caméra inactive : vérification impossible.');return}
-  const old=S.views;S.views=[];shot();const nv=S.views[0];S.views=old;if(!nv)return;
-  const rest=S.plan.slice(S.i).map((s,k)=>(k+1)+'. '+s.titre+' : '+s.objets.map(o=>o.nom+' → '+o.vers).join(' ; ')).join('\n');
-  status('Vérification...');
-  try{const plan=await ask([...imgs([nv]),{type:'text',text:`Je suis en train de ranger. Voici ce qu'il me restait à faire :\n${rest}\nRegarde cette nouvelle photo, retire ce qui est déjà rangé, ajoute ce que j'avais oublié, et redonne-moi uniquement les étapes restantes dans l'ordre le plus rapide.\n${RULES}\n${FMT}`}]);
-    S.views=[nv];S.plan=S.plan.slice(0,S.i).concat(plan);S.stepT0=performance.now();beep(990,.06,.2);status('Plan recalculé.');sayStep();setTimeout(()=>{S.msg='';draw()},4000)}
-  catch(e){status(e.message)}}
-function startPlan(plan){S.plan=plan;S.i=0;S.mode='run';S.t0=S.stepT0=performance.now();S.paused=false;S.msg='';$('#st').textContent='Plan prêt : '+plan.length+' étapes.';audio();beep(660);beep(990,.06,.3);sayStep();draw()}
+/* ---------- détection locale (COCO-SSD, dans le casque) ---------- */
+let model=null,loading=null;
+function loadModel(){if(model)return Promise.resolve(model);if(loading)return loading;
+  if(!window.cocoSsd)return Promise.reject(new Error('Détecteur non chargé : vérifie la connexion du casque.'));
+  status('Chargement du détecteur (une fois, environ 15 Mo)...');
+  loading=cocoSsd.load({base:'mobilenet_v2'}).then(m=>{model=m;status('Détecteur prêt.');return m}).catch(e=>{loading=null;throw e});return loading}
+/* classe COCO : [nom affiché, catégorie] */
+const CL={backpack:['Sac à dos','sol'],handbag:['Sac','sol'],suitcase:['Valise','sol'],umbrella:['Parapluie','sol'],'sports ball':['Ballon','sol'],skateboard:['Skate','sol'],'tennis racket':['Raquette','sol'],'baseball bat':['Batte','sol'],chair:['Chaise','meuble'],
+  bottle:['Bouteille','dechets'],
+  banana:['Bananes','aliments'],apple:['Pommes','aliments'],orange:['Oranges','aliments'],broccoli:['Légumes verts','aliments'],carrot:['Carottes','aliments'],sandwich:['Sandwich / pain','aliments'],'hot dog':['Restes','aliments'],pizza:['Pizza','aliments'],donut:['Viennoiseries','aliments'],cake:['Gâteau','aliments'],
+  cup:['Tasses / mugs','vaisselle'],'wine glass':['Verres','vaisselle'],bowl:['Bols','vaisselle'],fork:['Fourchettes','vaisselle'],knife:['Couteaux','vaisselle'],spoon:['Cuillères','vaisselle'],
+  'cell phone':['Téléphone','ailleurs'],remote:['Télécommande','ailleurs'],book:['Livres','ailleurs'],laptop:['Ordinateur','ailleurs'],mouse:['Souris','ailleurs'],keyboard:['Clavier','ailleurs'],scissors:['Ciseaux','ailleurs'],toothbrush:['Brosse à dents','ailleurs'],'hair drier':['Sèche-cheveux','ailleurs'],'teddy bear':['Peluche','ailleurs'],tie:['Cravate','ailleurs'],vase:['Vase','ailleurs'],'potted plant':['Plante','ailleurs'],clock:['Réveil / horloge','ailleurs'],
+  sink:['Évier','fixe'],oven:['Four','fixe'],microwave:['Micro-ondes','fixe'],refrigerator:['Frigo','fixe'],toaster:['Grille-pain','fixe'],'dining table':['Table','fixe']};
+const SCAN={dur:15000,on:false,t0:0,found:{},busy:false};
+function snap(){const c=document.createElement('canvas'),k=Math.min(1,1280/V.videoWidth);c.width=Math.round(V.videoWidth*k);c.height=Math.round(V.videoHeight*k);c.getContext('2d').drawImage(V,0,0,c.width,c.height);return {img:c}}
+async function scan(dur){if(SCAN.on)return;if(!stream||V.readyState<2){status('Active d\'abord la caméra.');return}
+  try{await loadModel()}catch(e){status('Détecteur indisponible : '+e.message);return}
+  SCAN.on=true;SCAN.dur=dur;SCAN.t0=performance.now();SCAN.found={};S.views=[];S.prevMode=S.mode;S.mode='busy';S.msg='';beep(660,.06,.2);say('Scan. Tourne lentement la tête.');tickScan()}
+async function tickScan(){if(!SCAN.on)return;const el=performance.now()-SCAN.t0;
+  if(el>=SCAN.dur){SCAN.on=false;finishScan();return}
+  if(!SCAN.busy){SCAN.busy=true;try{const det=(await model.detect(V,20,.45)).filter(d=>CL[d.class]&&CL[d.class][1]!=='fixe'&&CL[d.class][1]!=='meuble');
+    const per={};det.forEach(d=>{(per[d.class]=per[d.class]||[]).push(d)});
+    let gain=0;for(const k in per){const f=SCAN.found[k];if(!f||per[k].length>f.n){gain+=per[k].length-(f?f.n:0);SCAN.found[k]={n:per[k].length,dets:per[k],frame:null}}}
+    if(gain>0){const v=snap(),W0=V.videoWidth,H0=V.videoHeight;v.score=gain;
+      if(S.views.length<MAXV)S.views.push(v);else{const m=S.views.reduce((a,x,i)=>x.score<S.views[a].score?i:a,0);if(S.views[m].score<gain){for(const k in SCAN.found)if(SCAN.found[k].frame===S.views[m])SCAN.found[k].frame=null;S.views[m]=v}}
+      for(const k in per)if(SCAN.found[k].dets===per[k]){SCAN.found[k].frame=S.views.includes(v)?v:null;SCAN.found[k].boxes=per[k].map(d=>[d.bbox[0]/W0,d.bbox[1]/H0,d.bbox[2]/W0,d.bbox[3]/H0])}
+      beep(1100,.03,.06)}}catch(e){}SCAN.busy=false}
+  setTimeout(tickScan,250)}
+function obj(k,vers){const f=SCAN.found[k],n=f.n,nm=CL[k][0];const vi=f.frame?S.views.indexOf(f.frame):-1;
+  return {nom:(n>1?n+' × ':'')+nm,vers,vue:vi>=0?vi:null,box:vi>=0&&f.boxes?f.boxes[0]:null,boxes:vi>=0?f.boxes:null}}
+function buildPlan(){const by={};for(const k in SCAN.found){const c=CL[k][1];(by[c]=by[c]||[]).push(k)}
+  const nb=c=>(by[c]||[]).reduce((a,k)=>a+SCAN.found[k].n,0),P=[];
+  if(by.sol)P.push({titre:'Libère le sol',min:1+Math.ceil(nb('sol')/2),objets:by.sol.map(k=>obj(k,'Entrée ou chambre, un seul trajet'))});
+  P.push({titre:'Un sac poubelle, un seul tour',min:2+Math.ceil(nb('dechets')/3),objets:[{nom:'Emballages, papiers, sacs plastique',vers:'Poubelle, tout en une fois'},...(by.dechets||[]).map(k=>obj(k,'Tri si vide, placard sinon'))]});
+  if(by.aliments)P.push({titre:'Aliments à leur place',min:1+Math.ceil(nb('aliments')/2),objets:by.aliments.map(k=>obj(k,'Frigo ou placard, tout de suite'))});
+  if(by.vaisselle){P.push({titre:"Vide l'égouttoir",min:2,objets:[{nom:'Tout ce qui est sec',vers:'Placards, par famille'}]});
+    P.push({titre:'Vaisselle en une session',min:3+nb('vaisselle'),objets:[{nom:'Poêles et casseroles',vers:'À tremper en premier'},...by.vaisselle.map(k=>obj(k,'Évier, puis égouttoir'))]})}
+  if(by.ailleurs)P.push({titre:"Ce qui n'a rien à faire ici",min:2+Math.ceil(nb('ailleurs')/3),objets:[{nom:'Une caisse ou un sac',vers:'Tu y mets tout, un seul trajet'},...by.ailleurs.map(k=>obj(k,'Sa pièce'))]});
+  P.push({titre:'Surfaces, du haut vers le bas',min:4,objets:[{nom:'Plaque, plans de travail, évier',vers:'Éponge puis chiffon sec, miettes vers le sol'}]});
+  P.push({titre:'Sol pour finir',min:5,objets:[{nom:'Aspirateur',vers:'Tout le sol, coins compris'},{nom:'Serpillière',vers:'Puis tout rangé'}]});
+  return P}
+function finishScan(){const n=Object.values(SCAN.found).reduce((a,f)=>a+f.n,0);
+  if(S.prevMode==='run'&&S.plan){const done=S.plan.slice(0,S.i);startPlan(done.concat(buildPlan()),done.length);status(n+' objets encore visibles, plan recalculé.')}
+  else{startPlan(buildPlan());status(n+' objets repérés.')}}
+function shot(){scan(15000)}
+function verify(){scan(8000)}
+function startPlan(plan,i0){S.plan=plan;S.i=i0||0;S.mode='run';S.t0=S.stepT0=performance.now();S.paused=false;S.msg='';$('#st').textContent='Plan prêt : '+(plan.length-S.i)+' étapes.';audio();beep(660);beep(990,.06,.3);sayStep();draw()}
 function next(){if(S.mode==='idle'){shot();return}if(S.mode==='done'){S.mode='idle';S.views=[];S.plan=null;status('');return}if(S.mode!=='run'||S.paused)return;
   S.i++;beep(880,.07,.2);if(S.i>=S.plan.length){S.total0=totalElapsed();S.mode='done';say('Terminé. Cuisine rangée en '+Math.round(S.total0/60)+' minutes.');beep(1320,.08,.6);draw();return}
   S.stepT0=performance.now();sayStep();draw()}
@@ -189,22 +195,19 @@ function init(){
   pc=document.createElement('canvas');pc.width=W;pc.height=H;pt=new T.CanvasTexture(pc);pt.colorSpace=T.SRGBColorSpace;pt.anisotropy=4;
   panel=new T.Mesh(new T.PlaneGeometry(1.1,1.1*H/W),new T.MeshBasicMaterial({map:pt,transparent:true,toneMapped:false,depthWrite:false}));
   scene.object3D.add(panel);panel.position.set(0,1.48,-1.3);draw();
-  try{$('#key').value=localStorage.getItem('rg-key')||'';$('#mdl').value=localStorage.getItem('rg-mdl')||$('#mdl').value}catch(e){}
-  $('#key').onchange=()=>{try{localStorage.setItem('rg-key',$('#key').value.trim())}catch(e){}};
-  $('#mdl').onchange=()=>{try{localStorage.setItem('rg-mdl',$('#mdl').value.trim())}catch(e){}};
   $('#camsel').onchange=e=>camOn(e.target.value);
-  $('#bcam').onclick=()=>{audio();camOn()};
+  $('#bcam').onclick=()=>{audio();camOn().then(()=>loadModel().catch(e=>status('Détecteur indisponible : '+e.message)))};
   $('#bvr').onclick=async()=>{audio();try{if(navigator.xr&&await navigator.xr.isSessionSupported('immersive-ar'))await scene.enterAR();else await scene.enterVR()}catch(e){status('Entrée en VR impossible : '+e.message)}};
   $('#bdemo').onclick=()=>{S.views=[];startPlan(JSON.parse(JSON.stringify(DEMO)))};
-  $('#bshot').onclick=()=>{audio();shot()};$('#ban').onclick=()=>{audio();analyse()};$('#bnext').onclick=()=>{audio();next()};
+  $('#bshot').onclick=()=>{audio();S.mode==='run'?verify():shot()};$('#bnext').onclick=()=>{audio();next()};
   $('#fold').onclick=()=>{$('#card').classList.toggle('min');$('#fold').textContent=$('#card').classList.contains('min')?'Aide':'Replier'};
   [$('#hr'),$('#hl')].forEach(h=>{h.addEventListener('triggerdown',()=>{audio();next()});
-    h.addEventListener('gripdown',()=>{audio();S.mode==='run'?verify():analyse()});
+    h.addEventListener('gripdown',()=>{audio();S.mode==='run'?verify():null});
     ['abuttondown','xbuttondown'].forEach(ev=>h.addEventListener(ev,pause));
     ['bbuttondown','ybuttondown'].forEach(ev=>h.addEventListener(ev,align))});
   addEventListener('keydown',e=>{if(e.code==='Space'){e.preventDefault();next()}if(e.code==='KeyP')pause()});
   scene.addEventListener('enter-vr',()=>{setTimeout(align,600)});
-  window.__t={S,next,startPlan,draw,DEMO}}
+  window.__t={S,SCAN,next,startPlan,draw,DEMO,buildPlan,CL,setModel:m=>{model=m}}}
 if(scene.hasLoaded)init();else scene.addEventListener('loaded',init);
 }
 </script>
