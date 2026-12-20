@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Filtre focus · noir et blanc</title>
+<style>
+:root{color-scheme:dark}
+html,body{margin:0;height:100%;background:#000;color:#efefef;font:16px/1.5 -apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden}
+#card{position:fixed;z-index:10;top:12px;left:12px;width:min(400px,calc(100vw - 24px));background:rgba(0,0,0,.93);border:1px solid rgba(255,255,255,.45);border-radius:14px;padding:14px 16px}
+#card h1{font:600 26px/1.1 Georgia,serif;margin:0 0 6px}
+#card p{margin:0 0 8px;font-size:14px;color:#c8c8c8}
+#card b{color:#fff}
+select{width:100%;box-sizing:border-box;background:#141414;color:#eee;border:1px solid rgba(255,255,255,.2);border-radius:10px;padding:9px;font:14px inherit;margin-bottom:6px}
+button{font:600 16px/1 inherit;min-height:46px;padding:0 20px;border-radius:999px;border:0;background:#fff;color:#000;cursor:pointer;margin:4px 6px 0 0}
+button.g{background:#141414;color:#eee;border:1px solid rgba(255,255,255,.45)}
+#card.min .x{display:none}
+#st{font-size:13px;color:#ffd27a;min-height:18px;margin-top:8px}
+#vid{position:fixed;width:2px;height:2px;opacity:0;pointer-events:none;bottom:0;right:0}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/aframe@1.7.1/dist/aframe-master.min.js"></script>
+<script>AFRAME.registerComponent('loop',{tick(t,dt){window.__u&&window.__u(Math.min(dt,100)/1000)}});</script>
+</head>
+<body>
+<div id="card">
+  <h1>Filtre focus</h1>
+  <div class="x">
+  <p>Tu vois ta pièce en <b>noir et blanc</b>, champ de vision resserré, bruit brun dans les oreilles. Moins de stimuli, une seule chose à faire : ranger.</p>
+  <p><b>Un seul bouton :</b> Démarrer, puis accepte « caméras du casque ».</p>
+  <p><b>Gâchette :</b> filtre suivant. <b>Joystick haut / bas :</b> taille de l'image. <b>A ou X :</b> bruit brun oui / non.</p>
+  <p>L'image vient d'une seule caméra : le relief est aplati. Bouge doucement au début.</p>
+  <select id="camsel"><option value="">Caméra : automatique</option></select>
+  </div>
+  <button id="go">Démarrer</button>
+  <button id="fold" class="g">Replier</button>
+  <div id="st"></div>
+</div>
+<video id="vid" playsinline muted></video>
+<a-scene loop renderer="antialias:true" xr-mode-ui="enabled:false" webxr="optionalFeatures:local-floor" loading-screen="dotsColor:#fff;backgroundColor:#000">
+  <a-entity id="cam" camera look-controls position="0 1.6 0"></a-entity>
+  <a-entity id="hr" laser-controls="hand:right;model:false" raycaster="far:0.1;lineOpacity:0"></a-entity>
+  <a-entity id="hl" laser-controls="hand:left;model:false" raycaster="far:0.1;lineOpacity:0"></a-entity>
+</a-scene>
+<script>
+{
+const $=s=>document.querySelector(s),scene=$('a-scene'),T=THREE,V=$('#vid');
+/* nom, teinte, contraste, voile hors image (couleur, opacité) quand la caméra est indisponible */
+const MODES=[
+ {n:'Noir et blanc',tint:[1,1,1],k:1.35,veil:[.5,.5,.5,.65]},
+ {n:'Noir et blanc dur',tint:[1,1,1],k:2.2,veil:[.12,.12,.12,.6]},
+ {n:'Ambre',tint:[1,.72,.3],k:1.4,veil:[.6,.38,.08,.55]},
+ {n:'Rouge',tint:[1,.16,.1],k:1.5,veil:[.5,.03,.02,.6]},
+ {n:'Réel (sans filtre)',real:true}
+];
+let m=0,quad,veil,label,lc,lt,labelT=0,stream=null,camOK=false,ctx=null,noise=null,noiseOn=true,scale=1,stick=0;
+try{scale=+localStorage.getItem('filtre-scale')||1;m=+localStorage.getItem('filtre-mode')||0;if(!MODES[m])m=0}catch(e){}
+
+function status(t){$('#st').textContent=t}
+function audio(){if(ctx){ctx.resume&&ctx.resume();return}try{ctx=new(window.AudioContext||window.webkitAudioContext)();
+  const n=ctx.createBuffer(2,ctx.sampleRate*6,ctx.sampleRate);for(let c=0;c<2;c++){const d=n.getChannelData(c);let last=0;for(let i=0;i<d.length;i++){const w=Math.random()*2-1;last=(last+.02*w)/1.02;d[i]=last*3.4}}
+  const src=ctx.createBufferSource();src.buffer=n;src.loop=true;const lp=ctx.createBiquadFilter();lp.type='lowpass';lp.frequency.value=420;noise=ctx.createGain();noise.gain.value=noiseOn?.5:0;src.connect(lp);lp.connect(noise);noise.connect(ctx.destination);src.start()}catch(e){ctx=null}}
+function toggleNoise(){noiseOn=!noiseOn;if(noise)noise.gain.setTargetAtTime(noiseOn?.5:0,ctx.currentTime,.3);show('Bruit brun : '+(noiseOn?'oui':'non'))}
+
+async function camOn(id){try{if(stream)stream.getTracks().forEach(t=>t.stop());
+  const c=id?{deviceId:{exact:id}}:{facingMode:'environment'};c.width={ideal:1280};c.height={ideal:960};
+  stream=await navigator.mediaDevices.getUserMedia({video:c,audio:false});V.srcObject=stream;await V.play();camOK=true;
+  const ds=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput'),cur=stream.getVideoTracks()[0].getSettings().deviceId;
+  $('#camsel').innerHTML=ds.map((d,i)=>`<option value="${d.deviceId}" ${d.deviceId===cur?'selected':''}>${d.label||'Caméra '+(i+1)}</option>`).join('');
+  quad.geometry.dispose();quad.geometry=new T.PlaneGeometry(1.55,1.55*V.videoHeight/V.videoWidth);status('Caméra active.')}
+ catch(e){camOK=false;status('Caméra indisponible ('+e.name+') : filtre en voile coloré à la place.')}apply()}
+
+function show(t){const x=lc.getContext('2d');x.clearRect(0,0,1024,160);x.fillStyle='rgba(0,0,0,.7)';x.beginPath();x.roundRect(0,0,1024,160,40);x.fill();x.fillStyle='#fff';x.font='600 76px Georgia,serif';x.textAlign='center';x.textBaseline='middle';x.fillText(t,512,84);lt.needsUpdate=true;labelT=2}
+function apply(){const M=MODES[m];
+  if(M.real){quad.visible=false;veil.visible=false}
+  else if(camOK){quad.visible=true;quad.material.uniforms.tint.value.set(...M.tint);quad.material.uniforms.k.value=M.k;veil.visible=true;veil.material.color.setRGB(0,0,0);veil.material.opacity=.93}
+  else{quad.visible=false;veil.visible=true;veil.material.color.setRGB(M.veil[0],M.veil[1],M.veil[2]);veil.material.opacity=M.veil[3]}
+  quad.scale.setScalar(scale);try{localStorage.setItem('filtre-mode',m)}catch(e){}}
+function next(){m=(m+1)%MODES.length;apply();show(MODES[m].n)}
+
+window.__u=dt=>{if(!quad)return;
+  if(Math.abs(stick)>.3){scale=Math.min(2.2,Math.max(.5,scale*(1-stick*dt*.6)));quad.scale.setScalar(scale);try{localStorage.setItem('filtre-scale',scale.toFixed(3))}catch(e){}}
+  if(labelT>0){labelT-=dt;label.material.opacity=Math.min(1,labelT*2)}else label.material.opacity=0};
+
+function init(){const cam=$('#cam').object3D;
+  veil=new T.Mesh(new T.SphereGeometry(4,32,16),new T.MeshBasicMaterial({color:0,transparent:true,opacity:.93,side:T.BackSide,depthTest:false,depthWrite:false,toneMapped:false}));veil.renderOrder=1;cam.add(veil);
+  const vt=new T.VideoTexture(V);
+  quad=new T.Mesh(new T.PlaneGeometry(1.55,1.16),new T.ShaderMaterial({uniforms:{map:{value:vt},tint:{value:new T.Vector3(1,1,1)},k:{value:1.35}},transparent:true,depthTest:false,depthWrite:false,
+    vertexShader:'varying vec2 u;void main(){u=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader:'uniform sampler2D map;uniform vec3 tint;uniform float k;varying vec2 u;void main(){vec3 c=texture2D(map,u).rgb;float g=dot(c,vec3(.299,.587,.114));g=clamp((g-.5)*k+.5,0.,1.);vec2 d=abs(u-.5)*2.;float e=1.-smoothstep(.86,1.,max(d.x,d.y));gl_FragColor=vec4(tint*g*e,1.);}'}));
+  quad.position.set(0,0,-1);quad.renderOrder=2;cam.add(quad);
+  lc=document.createElement('canvas');lc.width=1024;lc.height=160;lt=new T.CanvasTexture(lc);
+  label=new T.Mesh(new T.PlaneGeometry(.5,.078),new T.MeshBasicMaterial({map:lt,transparent:true,opacity:0,depthTest:false,depthWrite:false,toneMapped:false}));label.position.set(0,-.22,-.9);label.renderOrder=3;cam.add(label);
+  quad.visible=false;veil.visible=false;
+  $('#go').onclick=async()=>{audio();await camOn($('#camsel').value);
+    try{if(navigator.xr&&await navigator.xr.isSessionSupported('immersive-ar'))await scene.enterAR();else if(navigator.xr&&await navigator.xr.isSessionSupported('immersive-vr'))await scene.enterVR()}catch(e){status('Entrée dans le casque impossible : '+e.message)}
+    show(MODES[m].n);$('#card').classList.add('min');$('#fold').textContent='Aide'};
+  $('#camsel').onchange=e=>camOn(e.target.value);
+  $('#fold').onclick=()=>{$('#card').classList.toggle('min');$('#fold').textContent=$('#card').classList.contains('min')?'Aide':'Replier'};
+  [$('#hr'),$('#hl')].forEach(h=>{h.addEventListener('triggerdown',next);['abuttondown','xbuttondown'].forEach(ev=>h.addEventListener(ev,toggleNoise));
+    h.addEventListener('thumbstickmoved',e=>{stick=e.detail.y});});
+  addEventListener('keydown',e=>{if(e.code==='Space'){e.preventDefault();next()}if(e.code==='KeyP')toggleNoise()});
+  window.__t={next,get m(){return m}}}
+if(scene.hasLoaded)init();else scene.addEventListener('loaded',init);
+}
+</script>
+</body>
+</html>
