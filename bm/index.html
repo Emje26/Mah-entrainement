@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Bascule prépa · 15 min sur téléphone</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#03040a;color:#eee;font:16px/1.5 -apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden}
+button{font:600 16px/1 inherit;min-height:50px;padding:0 22px;border-radius:999px;border:0;background:#fff;color:#000;cursor:pointer}
+button.g{background:rgba(20,20,20,.7);color:#ddd;border:1px solid rgba(255,255,255,.3);font-weight:500;font-size:14px;min-height:40px;padding:0 14px}
+#menu{position:fixed;inset:0;overflow:auto;padding:26px 22px;max-width:560px;margin:0 auto}
+h1{font:600 38px/1.05 Georgia,serif;margin:0 0 8px}
+p{color:#b9b9b9;margin:0 0 12px;font-size:15px}p b{color:#fff}
+#go{width:100%;margin-top:14px;min-height:58px;font-size:18px}
+#play{position:fixed;inset:0;display:none;background:linear-gradient(#03040a,#070a18)}
+#play.on{display:block}
+#dawn{position:absolute;inset:0;background:linear-gradient(#1b2b55 0%,#b86a45 62%,#0a0708 100%);opacity:0;transition:opacity 4s linear}
+#orb{position:absolute;left:50%;top:46%;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;background:#fff;box-shadow:0 0 30px 14px rgba(255,226,180,.55),0 0 90px 40px rgba(255,200,140,.25);will-change:transform}
+#line{position:absolute;left:5%;right:5%;bottom:calc(64px + env(safe-area-inset-bottom,0px));text-align:center;font:italic 500 19px/1.35 Georgia,serif;color:#f3f3f3;min-height:52px;text-shadow:0 1px 6px #000}
+#top{position:absolute;top:calc(10px + env(safe-area-inset-top,0px));left:14px;right:14px;display:flex;justify-content:space-between;color:#8a8a8a;font-size:13px}
+#btns{position:absolute;bottom:calc(12px + env(safe-area-inset-bottom,0px));left:0;right:0;display:flex;gap:8px;justify-content:center}
+#bar{position:absolute;top:0;left:0;height:3px;background:#fff;width:0}
+</style>
+<script src="clips.js"></script>
+</head>
+<body>
+<div id="menu">
+  <h1>Bascule prépa</h1>
+  <p><b>15 minutes, sur téléphone.</b> Une lumière traverse l'écran de gauche à droite, un son passe d'une oreille à l'autre, et avant chaque série la voix te dit une chose vraie : ce que j'ai vu de ton travail, et ce que tes séances te donnent comme avantage.</p>
+  <p><b>Pour que ça marche :</b> écouteurs dans les deux oreilles, téléphone à l'horizontale, tenu près du visage. Tu suis la lumière des yeux, sans bouger la tête.</p>
+  <p>12 séries, puis une minute pour redescendre. À la fin, tu ouvres ton cahier.</p>
+  <button id="go">Lancer</button>
+</div>
+<div id="play">
+  <div id="dawn"></div>
+  <div id="bar"></div>
+  <div id="top"><span id="tot">0:00</span><span id="cyc"></span></div>
+  <div id="orb"></div>
+  <div id="line"></div>
+  <div id="btns"><button class="g" id="pause">Pause</button><button class="g" id="stop">Arrêter</button></div>
+</div>
+<audio id="sil" src="audio/silence.mp3" loop playsinline></audio>
+<script>
+{
+const $=s=>document.querySelector(s),q=new URLSearchParams(location.search),FAST=+q.get('fast')||1,C=window.CLIPS;
+const ORDER=['s1','a1','s3','a2','s4','a3','s5','a4','s6','a6','s10','s16'];
+/* 15 minutes : entrée 60 s, 12 × (série 48 s + pause 12 s), sortie 120 s */
+const PH=[{k:'slow',d:60,hz:.42,say:'intro'}];ORDER.forEach((c,i)=>{PH.push({k:'set',d:48,hz:.8,say:c,n:i+1});PH.push({k:'rest',d:12})});PH.push({k:'slow',d:90,hz:.36,down:1});PH.push({k:'close',d:30,say:'out',end:1});
+const TOTAL=PH.reduce((a,p)=>a+p.d,0);
+let ctx=null,buf={},padG,S=null,raf=0,lock=null;
+const mmss=s=>{s=Math.max(0,Math.floor(s));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')},ease=x=>{x=Math.min(1,Math.max(0,x));return x*x*(3-2*x)};
+function audio(){if(!ctx){ctx=new(window.AudioContext||window.webkitAudioContext)();padG=ctx.createGain();padG.gain.value=.05;padG.connect(ctx.destination);[110,164.8,220].forEach((f,i)=>{const o=ctx.createOscillator(),g=ctx.createGain();o.frequency.value=f;g.gain.value=.5/(i+1);o.connect(g);g.connect(padG);o.start()});
+  Object.keys(C).forEach(async n=>{try{const r=await fetch('audio/'+n+'.mp3');buf[n]=await ctx.decodeAudioData(await r.arrayBuffer())}catch(e){}})}
+  ctx.resume&&ctx.resume();$('#sil').play().catch(()=>{})}
+function tick(side,v,f){if(!ctx)return;const t=ctx.currentTime,o=ctx.createOscillator(),g=ctx.createGain();o.frequency.value=f;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(v,t+.015);g.gain.exponentialRampToValueAtTime(.0001,t+.32);o.connect(g);
+  if(ctx.createStereoPanner){const p=ctx.createStereoPanner();p.pan.value=side;g.connect(p);p.connect(ctx.destination)}else g.connect(ctx.destination);o.start(t);o.stop(t+.35);try{navigator.vibrate&&navigator.vibrate(40)}catch(e){}}
+function bowl(f,v){if(!ctx)return;const t=ctx.currentTime;[1,2.76,5.4].forEach((m,i)=>{const o=ctx.createOscillator(),g=ctx.createGain();o.frequency.value=f*m;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(v/(1+i*1.6),t+.02);g.gain.exponentialRampToValueAtTime(.0001,t+7);o.connect(g);g.connect(ctx.destination);o.start(t);o.stop(t+7.1)})}
+function say(n,tries){$('#line').textContent=C[n]||'';if(!ctx)return;if(!buf[n]){if((tries||0)<20)setTimeout(()=>{if(S&&PH[S.i].say===n)say(n,(tries||0)+1)},250);return}const s=ctx.createBufferSource(),g=ctx.createGain();g.gain.value=1.5;s.buffer=buf[n];s.connect(g);g.connect(ctx.destination);s.start()}
+async function wake(){try{lock=await navigator.wakeLock.request('screen')}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(S&&document.visibilityState==='visible'){wake();ctx&&ctx.resume()}});
+const now=()=>performance.now()/1000*FAST;
+function enter(i){const p=PH[i];S.i=i;S.t0=now();S.side=0;if(p.say)say(p.say);else if(p.k==='rest'){bowl(196,.09);$('#line').textContent='Respire. Laisse ça s\'installer.'}else $('#line').textContent='';if(p.down){bowl(146.8,.1);$('#dawn').style.opacity=1}
+  $('#cyc').textContent=p.n?'Série '+p.n+' / '+ORDER.length:''}
+function start(){audio();wake();S={i:0,t0:now(),T0:now(),ph:0,amp:0,paused:false};$('#menu').style.display='none';$('#play').classList.add('on');$('#dawn').style.opacity=0;enter(0);cancelAnimationFrame(raf);loop()}
+function stop(){cancelAnimationFrame(raf);S=null;try{lock&&lock.release()}catch(e){}$('#sil').pause();if(padG)padG.gain.setTargetAtTime(0,ctx.currentTime,.3);$('#play').classList.remove('on');$('#menu').style.display=''}
+let last=performance.now();
+function loop(){raf=requestAnimationFrame(loop);const tn=performance.now(),dt=Math.min(.1,(tn-last)/1000);last=tn;if(!S||S.paused)return;let p=PH[S.i],el=now()-S.t0;
+  if(el>=p.d){if(p.end){stop();return}enter(S.i+1);p=PH[S.i];el=0}
+  const moving=p.k==='set'||p.k==='slow',ampT=moving?Math.min(1,el/3):0;S.amp+=(ampT-S.amp)*Math.min(1,dt*2.5);
+  if(moving){S.ph+=dt*FAST*6.2832*p.hz*(p.k==='set'?.45+.55*ease((el-8)/5):1);const s=Math.sin(S.ph),side=s>.93?1:s<-.93?-1:0;if(side&&side!==S.side){S.side=side;tick(side,p.k==='set'?.22:.12,side>0?330:262)}if(!side&&Math.abs(s)<.5)S.side=0}
+  const W=innerWidth*.42;$('#orb').style.transform='translateX('+(Math.sin(S.ph)*W*S.amp)+'px) scale('+(moving?1:1+.12*Math.sin(tn/1000*.9))+')';
+  $('#tot').textContent=mmss(now()-S.T0)+' / '+mmss(TOTAL);$('#bar').style.width=((now()-S.T0)/TOTAL*100)+'%';if(padG&&ctx)padG.gain.setTargetAtTime(p.k==='set'?.035:.07,ctx.currentTime,1)}
+$('#go').onclick=start;$('#stop').onclick=stop;
+$('#pause').onclick=()=>{if(!S)return;if(!S.paused){S.paused=true;S.pAt=now();$('#pause').textContent='Reprendre';ctx&&ctx.suspend()}else{const d=now()-S.pAt;S.t0+=d;S.T0+=d;S.paused=false;$('#pause').textContent='Pause';ctx&&ctx.resume()}};
+window.__t={PH,TOTAL,get S(){return S}};
+}
+</script>
+</body>
+</html>
