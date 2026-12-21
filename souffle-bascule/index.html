@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Souffle-Bascule · 20 minutes</title>
+<style>
+:root{color-scheme:dark}
+html,body{margin:0;height:100%;background:#000;color:#eee;font:16px/1.5 -apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden}
+#card{position:fixed;z-index:10;top:12px;left:12px;width:min(430px,calc(100vw - 24px));max-height:calc(100vh - 24px);overflow:auto;background:rgba(0,0,0,.92);border:1px solid rgba(255,255,255,.45);border-radius:14px;padding:14px 16px}
+#card h1{font:600 30px/1.1 Georgia,serif;margin:0 0 6px}
+#card p{margin:0 0 8px;font-size:14px;color:#c8c8c8}
+#card b{color:#fff}
+#card .w{border-left:3px solid #fff;padding-left:10px;color:#eee}
+button{font:600 16px/1 inherit;min-height:46px;padding:0 20px;border-radius:999px;border:0;background:#fff;color:#000;cursor:pointer;margin:4px 6px 0 0}
+button.g{background:#141414;color:#eee;border:1px solid rgba(255,255,255,.45)}
+#card.min .x{display:none}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/aframe@1.7.1/dist/aframe-master.min.js"></script>
+<script src="clips.js"></script>
+<script>AFRAME.registerComponent('loop',{tick(t,dt){window.__u&&window.__u(Math.min(dt,100)/1000)}});</script>
+</head>
+<body>
+<div id="card">
+  <h1>Souffle-Bascule</h1>
+  <div class="x">
+  <p>20 minutes. La lumière fait deux choses à la fois : elle passe de gauche à droite comme dans Bascule, et <b>elle règle ton souffle</b>. Elle part à droite, tu inspires. Elle revient, tu expires.</p>
+  <p>8 vagues. Avant chacune, une chose vraie sur toi. Puis 45 secondes de souffle rapide collé à la lumière, puis l'apnée dans le noir, où la voix te dit ce que tu refuses de voir.</p>
+  <p class="w"><b>Allongé sur le dos</b>, jamais debout, jamais dans l'eau, pas avant de conduire. Pas en cas d'épilepsie, de problème cardiaque ou de grossesse. L'apnée ne se force jamais : tu reprends de l'air dès que tu veux.</p>
+  <p><b>Casque :</b> bouton VR, gâchette pour commencer. Saisie : tout ralentit. A ou X : pause. B ou Y : recentrer.</p>
+  <button id="go">Commencer</button><button id="vr">Entrer en VR</button>
+  </div>
+  <button id="fold" class="g">Replier</button>
+</div>
+<a-scene loop background="color:#000" renderer="antialias:true;foveationLevel:1" xr-mode-ui="enabled:false" loading-screen="dotsColor:#fff;backgroundColor:#000">
+  <a-entity id="stage"></a-entity>
+  <a-entity id="cam" camera look-controls position="0 1.6 0"></a-entity>
+  <a-entity id="hr" laser-controls="hand:right;model:false" raycaster="far:0.1;lineOpacity:0"></a-entity>
+  <a-entity id="hl" laser-controls="hand:left;model:false" raycaster="far:0.1;lineOpacity:0"></a-entity>
+</a-scene>
+<script>
+{
+const $=s=>document.querySelector(s),scene=$('a-scene'),T=THREE,C=window.CLIPS,Y=1.6,D=3,q=new URLSearchParams(location.search),FAST=+q.get('fast')||1;
+let stage,U,orb,glow,trail=[],dust,dustP,sub,subC,subT,ctx=null,master,buf={},padG,brG,brF,brP,S=null,subUntil=0,trailAcc=0;
+const ease=x=>{x=Math.min(1,Math.max(0,x));return x*x*(3-2*x)};
+
+/* ---------- déroulé : 20 minutes ----------
+   slow : souffle lent sur la lumière. say : phrase vraie. hv : souffle rapide collé à la lumière. hold : apnée poumons vides, dans le noir.
+   rec : grande inspiration gardée. rest : lumière alternée, souffle libre. close : immobilité finale. */
+const PATHS=['h','d1','h','inf','d2','h','inf','h'];
+const PH=[{k:'slow',d:100,hz:.15,path:'h',br:1,say:'intro'}];
+PATHS.forEach((p,i)=>{const n=i+1;PH.push({k:'say',d:13,hz:.15,path:'h',br:1,say:'a'+n});PH.push({k:'hv',d:45,hz:.5,path:p,br:1,n,say:'go',txt:'Vite. Vers la droite : inspire. Retour : expire.'});
+  PH.push({k:'hold',d:20,say:'hold',late:'b'+n});PH.push({k:'rec',d:12,say:'rec'});PH.push({k:'rest',d:25,hz:.42,path:'h',say:'rel'})});
+PH.push({k:'slow',d:120,hz:.13,path:'h',br:1,say:'calm',down:1});PH.push({k:'close',d:60,say:'out',end:1});
+const TOTAL=PH.reduce((a,p)=>a+p.d,0),NSET=PATHS.length;
+
+/* ---------- ciel : de la nuit à l'aube, selon l'avancée ---------- */
+const FRAG=`precision highp float;varying vec3 vd;uniform float pr,dim;
+void main(){vec3 d=normalize(vd);float h=d.y;vec3 night=mix(vec3(.01,.012,.03),vec3(.03,.04,.09),smoothstep(-.3,.8,h));
+  vec3 dawn=mix(vec3(.95,.55,.32),vec3(.2,.32,.6),smoothstep(-.05,.7,h));dawn=mix(vec3(.05,.04,.06),dawn,smoothstep(-.25,.05,h));
+  float glow=exp(-max(0.,h+.02)*5.)*smoothstep(-.3,0.,h);vec3 c=mix(night,dawn,pr*.85)+vec3(1.,.6,.3)*glow*pr*.35;gl_FragColor=vec4(c*dim,1.);}`;
+
+function radial(st){const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d'),g=x.createRadialGradient(128,128,0,128,128,128);st.forEach(([o,a])=>g.addColorStop(o,`rgba(255,255,255,${a})`));x.fillStyle=g;x.fillRect(0,0,256,256);return new T.CanvasTexture(c)}
+function text(t){const x=subC.getContext('2d');x.clearRect(0,0,1600,300);x.font='italic 500 52px Georgia,serif';x.textAlign='center';x.textBaseline='middle';x.fillStyle='#fff';
+  const w=t.split(' '),R=[];let l='';w.forEach(s=>{const k=l?l+' '+s:s;if(x.measureText(k).width>1500&&l){R.push(l);l=s}else l=k});R.push(l);R.slice(0,4).forEach((ln,i)=>x.fillText(ln,800,150+(i-(Math.min(4,R.length)-1)/2)*62));subT.needsUpdate=true}
+
+/* ---------- son ---------- */
+function audio(){if(ctx){ctx.resume&&ctx.resume();return}try{ctx=new(window.AudioContext||window.webkitAudioContext)();master=ctx.createGain();master.gain.value=1;master.connect(ctx.destination);
+  padG=ctx.createGain();padG.gain.value=.05;padG.connect(master);[110,164.8,220].forEach((f,i)=>{const o=ctx.createOscillator(),g=ctx.createGain();o.frequency.value=f;g.gain.value=.5/(i+1);o.connect(g);g.connect(padG);o.start()});
+  {const n=ctx.sampleRate*2,b=ctx.createBuffer(1,n,ctx.sampleRate),d=b.getChannelData(0);for(let i=0;i<n;i++)d[i]=Math.random()*2-1;const src=ctx.createBufferSource();src.buffer=b;src.loop=true;brF=ctx.createBiquadFilter();brF.type='bandpass';brF.Q.value=1.1;brG=ctx.createGain();brG.gain.value=0;src.connect(brF);brF.connect(brG);if(ctx.createStereoPanner){brP=ctx.createStereoPanner();brG.connect(brP);brP.connect(master)}else brG.connect(master);src.start()}
+  Object.keys(C).forEach(async n=>{try{const r=await fetch('audio/'+n+'.mp3');buf[n]=await ctx.decodeAudioData(await r.arrayBuffer())}catch(e){}})}catch(e){ctx=null}}
+/* note douce dans une seule oreille */
+function tick(side,v,f){if(!ctx)return;const t=ctx.currentTime,o=ctx.createOscillator(),g=ctx.createGain();o.type='sine';o.frequency.value=f;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(v,t+.015);g.gain.exponentialRampToValueAtTime(.0001,t+.32);o.connect(g);
+  if(ctx.createStereoPanner){const p=ctx.createStereoPanner();p.pan.value=side;g.connect(p);p.connect(master)}else g.connect(master);o.start(t);o.stop(t+.35)}
+function bowl(f,v){if(!ctx)return;const t=ctx.currentTime;[1,2.76,5.4].forEach((m,i)=>{const o=ctx.createOscillator(),g=ctx.createGain();o.frequency.value=f*m;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(v/(1+i*1.6),t+.02);g.gain.exponentialRampToValueAtTime(.0001,t+8);o.connect(g);g.connect(master);o.start(t);o.stop(t+8.1)})}
+function say(n){if(!n)return;text(C[n]);subUntil=performance.now()+(buf[n]?buf[n].duration*1000:9000)+2500;if(!ctx||!buf[n])return;const s=ctx.createBufferSource(),g=ctx.createGain();g.gain.value=1.4;s.buffer=buf[n];s.connect(g);g.connect(master);s.start()}
+/* vibration d'une manette */
+function buzz(el,v,ms){try{const cs=el.components,c=(cs['tracked-controls-webxr']&&cs['tracked-controls-webxr'].controller)||(cs['tracked-controls']&&cs['tracked-controls'].controller),gp=c&&c.gamepad;if(gp&&gp.hapticActuators&&gp.hapticActuators[0])gp.hapticActuators[0].pulse(v,ms);else if(gp&&gp.vibrationActuator)gp.vibrationActuator.playEffect('dual-rumble',{duration:ms,strongMagnitude:v,weakMagnitude:v})}catch(e){}}
+
+/* ---------- moteur ---------- */
+const now=()=>performance.now()/1000*FAST;
+function enter(i){const p=PH[i];S.i=i;S.t0=now();S.side=0;S.late=0;if(p.say)say(p.say);if(p.txt){text(p.txt);subUntil=performance.now()+7000/FAST}
+  if(p.k==='hold'){bowl(98,.12);S.ph=0}if(p.k==='rec')bowl(196,.1);if(p.k==='hv')S.ph=-1.5708;if(p.k==='close')bowl(146.8,.1)}
+function start(){if(S&&!S.done)return;audio();$('#card').classList.add('min');$('#fold').textContent='Aide';align();S={i:0,t0:now(),ph:0,paused:false,done:false,amp:0,T0:now()};subUntil=0;enter(0);try{navigator.wakeLock&&navigator.wakeLock.request('screen').catch(()=>{})}catch(e){}}
+function calm(){if(!S||S.done)return;const i=PH.findIndex(p=>p.down);if(S.i<i)enter(i)}
+function pause(){if(!S||S.done)return;if(!S.paused){S.paused=true;S.pAt=now();ctx&&ctx.suspend()}else{S.t0+=now()-S.pAt;S.paused=false;ctx&&ctx.resume()}}
+const tv=new T.Vector3(),tq=new T.Quaternion(),off=new T.Vector3();
+function align(){if(!scene.is('vr-mode')){stage.position.set(0,0,0);stage.quaternion.identity();return}const c=$('#cam').object3D;c.getWorldPosition(tv);c.getWorldQuaternion(tq);stage.quaternion.copy(tq);off.set(0,Y,0).applyQuaternion(tq);stage.position.copy(tv).sub(off)}
+/* position de la lumière : s de −1 (gauche) à +1 (droite) */
+function place(path,ph){const s=Math.sin(ph),A=1.9;let x=A*s,y=0;if(path==='d1')y=.55*s;else if(path==='d2')y=-.55*s;else if(path==='inf')y=.5*Math.sin(2*ph);return [x,y]}
+
+window.__u=dt=>{if(!stage)return;let ampT=0,p=null,u=0;
+  if(S&&!S.done&&!S.paused){p=PH[S.i];let el=now()-S.t0;if(el>=p.d){if(p.end){S.done=true;U.dim.value=0}else{enter(S.i+1);p=PH[S.i];el=0}}
+    u=el/p.d;const moving=!!p.hz,hv=p.k==='hv';ampT=moving?Math.min(1,el/2.5)*Math.min(1,(p.d-el)/1.5):0;
+    if(p.late&&!S.late&&el>7){S.late=1;say(p.late)}
+    let sn=0,vel=0;
+    if(moving){const hz=hv?.5+.17*ease(el/18):p.hz;S.ph+=dt*FAST*6.2832*hz;sn=Math.sin(S.ph);vel=Math.cos(S.ph);const side=sn>.93?1:sn<-.93?-1:0;
+      if(side&&side!==S.side){S.side=side;tick(side,hv?.26:.1,side>0?330:262);buzz(side>0?$('#hr'):$('#hl'),hv?1:.4,hv?120:150)}if(!side&&Math.abs(sn)<.5)S.side=0}
+    S.sn=sn;S.vel=vel;
+    /* souffle audible : l'aller monte (inspire), le retour descend (expire) */
+    if(brG){const t=ctx.currentTime,on=p.br?Math.pow(Math.abs(vel),.7)*(hv?.5:.16)*S.amp:0;brG.gain.setTargetAtTime(on,t,.04);brF.frequency.setTargetAtTime(vel>0?520+1500*(sn+1)/2:420+520*(sn+1)/2,t,.05);brP&&brP.pan.setTargetAtTime(sn*.85*S.amp,t,.05)}
+    /* avancée globale : la nuit s'éclaircit */
+    U.pr.value+=((p.down||p.end?1:Math.min(.8,S.i/(PH.length-2)))-U.pr.value)*Math.min(1,dt*.3);
+    const dimT=p.end?1-ease(u*1.2)*.9:p.k==='hold'?.22:hv?.8+.45*(sn+1)/2:p.k==='rec'?1.5:1;
+    U.dim.value+=(dimT-U.dim.value)*Math.min(1,dt*(hv?6:1.2));
+    if(padG)padG.gain.setTargetAtTime(hv?.1:p.k==='hold'?.02:.06,ctx.currentTime,.6)}
+  const A=S?S.amp+=(ampT-S.amp)*Math.min(1,dt*2.5):0,[x,y]=p?place(p.path||'h',S.ph):[0,0];
+  orb.position.set(x*A,Y+y*A,-D);glow.position.copy(orb.position);const k=p?p.k:'';let scT=.075;if(p&&p.br)scT=.05+.07*((S.sn||0)+1)/2;else if(k==='hold')scT=.035;else if(k==='rec')scT=.2;else if(k==='close')scT=.09+.03*Math.sin(performance.now()/1000*.8);
+  S&&(S.sc=(S.sc||.075)+(scT-(S.sc||.075))*Math.min(1,dt*(k==='rec'?1.2:8)));const sc=S?S.sc:.075;orb.scale.setScalar(sc);glow.scale.setScalar(sc*9);
+  /* traînée */
+  trailAcc+=dt;if(trailAcc>.022){trailAcc=0;const t=trail.shift();t.position.copy(orb.position);t.userData.a=1;trail.push(t)}
+  trail.forEach(t=>{t.userData.a=Math.max(0,t.userData.a-dt*3.2);t.material.opacity=t.userData.a*.35*A;t.scale.setScalar(.12+.25*t.userData.a)});
+  /* poussières qui montent et se dissolvent : plus vite pendant les séries */
+  {const a=dustP.array,v=(p&&p.k==='hv'?.9:.16)*dt*(S&&S.paused?0:1);for(let k=1;k<a.length;k+=3){a[k]+=v*(.6+((k*7)%10)/10);if(a[k]>Y+5)a[k]=Y-2.5}dust.geometry.attributes.position.needsUpdate=true;dust.material.opacity=S&&!S.done?.5*U.dim.value:.3}
+  sub.material.opacity+=((performance.now()<subUntil?.9:0)-sub.material.opacity)*Math.min(1,dt*3)};
+
+function init(){stage=$('#stage').object3D;
+  U={pr:{value:0},dim:{value:1}};
+  const sky=new T.Mesh(new T.SphereGeometry(40,32,24),new T.ShaderMaterial({uniforms:U,side:T.BackSide,depthWrite:false,vertexShader:'varying vec3 vd;void main(){vd=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:FRAG}));sky.position.set(0,Y,0);sky.frustumCulled=false;stage.add(sky);
+  {const N=500;dustP=new T.BufferAttribute(new Float32Array(N*3),3);for(let i=0;i<N;i++){const a=Math.random()*6.283,r=2.5+Math.random()*9;dustP.array[i*3]=Math.cos(a)*r;dustP.array[i*3+1]=Y-2.5+Math.random()*7.5;dustP.array[i*3+2]=Math.sin(a)*r}
+   const g=new T.BufferGeometry();g.setAttribute('position',dustP);dust=new T.Points(g,new T.PointsMaterial({color:0xfff2dd,size:.035,transparent:true,opacity:.4,depthWrite:false,toneMapped:false}));dust.frustumCulled=false;stage.add(dust)}
+  const tex=radial([[0,1],[.25,.6],[.6,.12],[1,0]]);
+  for(let i=0;i<26;i++){const s=new T.Sprite(new T.SpriteMaterial({map:tex,transparent:true,opacity:0,depthWrite:false,blending:T.AdditiveBlending,color:0xffd9a0,toneMapped:false}));s.userData={a:0};s.position.set(0,Y,-D);stage.add(s);trail.push(s)}
+  glow=new T.Sprite(new T.SpriteMaterial({map:tex,transparent:true,opacity:.7,depthWrite:false,blending:T.AdditiveBlending,color:0xffe6bf,toneMapped:false}));stage.add(glow);
+  orb=new T.Mesh(new T.SphereGeometry(1,28,20),new T.MeshBasicMaterial({color:0xffffff,toneMapped:false}));orb.position.set(0,Y,-D);stage.add(orb);
+  subC=document.createElement('canvas');subC.width=1600;subC.height=300;subT=new T.CanvasTexture(subC);
+  sub=new T.Mesh(new T.PlaneGeometry(2.2,.4125),new T.MeshBasicMaterial({map:subT,transparent:true,opacity:0,depthWrite:false,depthTest:false,toneMapped:false}));sub.position.set(0,Y-.95,-2.8);sub.renderOrder=5;stage.add(sub);
+  text('Sur le dos, une manette dans chaque main. Gâchette pour commencer.');subUntil=1e15;
+  $('#go').onclick=start;$('#vr').onclick=()=>{audio();scene.enterVR()};
+  $('#fold').onclick=()=>{$('#card').classList.toggle('min');$('#fold').textContent=$('#card').classList.contains('min')?'Aide':'Replier'};
+  addEventListener('keydown',e=>{if(e.code==='Space'){e.preventDefault();start()}if(e.code==='KeyP')pause();if(e.code==='KeyC')calm()});
+  [$('#hr'),$('#hl')].forEach(h=>{h.addEventListener('triggerdown',start);h.addEventListener('gripdown',calm);['abuttondown','xbuttondown'].forEach(ev=>h.addEventListener(ev,pause));['bbuttondown','ybuttondown'].forEach(ev=>h.addEventListener(ev,align))});
+  scene.addEventListener('enter-vr',()=>{audio();setTimeout(align,700)});scene.addEventListener('exit-vr',align);
+  window.__t={start,calm,PH,TOTAL,get S(){return S},go:i=>{enter(i);S.t0=now()-4}}}
+if(scene.hasLoaded)init();else scene.addEventListener('loaded',init);
+}
+</script>
+</body>
+</html>
