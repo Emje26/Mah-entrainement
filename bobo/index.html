@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<!--
+  PLAN VR : Robineau & Soulard (2017), le système agri-urbain de Bobo-Dioulasso.
+  Une rotonde = le plan. Au centre la problématique, cinq alcôves = intro, I, II, III, conclusion,
+  trois plaques par alcôve = les sous-parties. Casque : « Entrer en VR », gâchette sur le sol d'une alcôve
+  pour s'y téléporter, gâchette sur une plaque pour la retourner. Saisie : déplacer la salle (allongé).
+-->
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Le plan en VR · Bobo-Dioulasso</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#07060a;--panel:#141019;--line:#2b2433;--ink:#f1ebdf;--mut:#9a92a3;--acc:#e3a35b;--acc2:#6fae7c;--serif:"Cormorant Garamond",Georgia,serif}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;overflow:hidden}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+#cv{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#menu{position:fixed;inset:0;overflow:auto;background:rgba(7,6,10,.9);z-index:5}
+#menu .in{max-width:540px;margin:0 auto;padding:30px 18px 40px}
+h1{font-family:var(--serif);font-size:44px;line-height:1.05;font-weight:600;margin:20px 0 6px;text-align:center}
+.lead{color:var(--mut);text-align:center;margin:0 0 16px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px;margin:10px 0}
+.lab{font-size:13px;color:var(--mut);margin:0 0 8px}
+.seg{display:flex;gap:4px;background:#0c0a10;border:1px solid var(--line);border-radius:14px;padding:4px}
+.seg button{flex:1;min-height:44px;border-radius:10px;color:var(--mut);white-space:nowrap;font-size:14px}
+.seg button.on{background:var(--acc2);color:#fff;font-weight:600}
+.go{display:block;width:100%;min-height:54px;margin-top:12px;border-radius:999px;background:var(--acc);color:#0b0806;font-size:18px;font-weight:700}
+.go.alt{background:var(--panel);color:var(--ink);border:1px solid var(--line)}
+.go:disabled{opacity:.45}
+.small{color:var(--mut);font-size:14px;line-height:1.5;margin:8px 2px}
+.msg{color:var(--acc);font-size:14px;margin:8px 2px 0}
+#hud{position:fixed;left:0;right:0;bottom:0;display:none;flex-direction:column;align-items:center;gap:8px;padding:10px 10px 18px;z-index:3;pointer-events:none}
+#hud .row{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;pointer-events:auto}
+#hud button{min-height:44px;padding:0 14px;border-radius:999px;background:rgba(7,6,10,.75);border:1px solid rgba(241,235,223,.22);font-size:14px;white-space:nowrap}
+#where{font-family:var(--serif);font-size:22px;font-weight:600;color:var(--acc);text-shadow:0 2px 8px #000;pointer-events:none;text-align:center}
+#cnt{font-size:13px;color:var(--mut);pointer-events:none;text-align:center}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+
+<section id="menu"><div class="in">
+  <h1>Le plan en VR</h1>
+  <p class="lead">Robineau & Soulard, <i>NSS</i>, 2017 · Bobo-Dioulasso. Au centre la problématique, autour cinq alcôves : intro, trois parties, conclusion. Trois plaques par alcôve, une par sous-partie.</p>
+  <div class="card">
+    <p class="lab">Mode</p>
+    <div class="seg" id="sMode"><button data-v="visite" class="on">Visite</button><button data-v="retrouve">Retrouve</button><button data-v="trajet">Trajet</button><button data-v="hors">Hors salle</button></div>
+    <p class="small"><b style="color:var(--ink)">1. Visite</b> : tout est écrit. Fais le tour dans l'ordre, dis chaque sous-partie à voix haute devant sa plaque.<br><b style="color:var(--ink)">2. Retrouve</b> : seuls les titres de sous-parties restent. Tu récites le contenu (idées, chiffres, exemples), puis tu retournes la plaque.<br><b style="color:var(--ink)">3. Trajet</b> : on te donne la place (« II.B »), tu dis le titre et l'idée, puis tu vérifies.<br><b style="color:var(--ink)">4. Hors salle</b> : plus de décor, les sous-parties dans le désordre, tes ratés en premier. C'est la colle.</p>
+    <button class="go" id="vrGo" disabled>Entrer en VR</button>
+    <button class="go alt" id="scrGo">Sur l'écran</button>
+    <p class="msg" id="msg">Je vérifie si la VR est disponible…</p>
+  </div>
+  <div class="card">
+    <p class="small" style="margin-top:0"><b style="color:var(--ink)">L'architecture.</b> Trois faisceaux partent de la colonne centrale (la problématique) vers les trois parties : c'est la grille de l'article, les trois groupes d'interactions. Le sens du tour est celui de l'exposé.</p>
+    <p class="small"><b style="color:var(--ink)">Casque.</b> Vise le sol d'une alcôve, gâchette : téléportation. Vise une plaque : elle se retourne. A ou X : retour au centre.</p>
+    <p class="small"><b style="color:var(--ink)">Allongé.</b> Maintiens le bouton de saisie : la salle suit ta main, place-la au-dessus de toi et relâche. B ou Y la remet droite.</p>
+    <p class="small"><b style="color:var(--ink)">Écran.</b> Glisse pour regarder. Touche une alcôve pour y aller, une plaque pour la retourner. Flèches : alcôve suivante.</p>
+  </div>
+</div></section>
+
+<div id="hud">
+  <div id="where">Centre : la problématique</div>
+  <div id="cnt"></div>
+  <div class="row"><button id="prev" aria-label="Alcôve précédente">← Alcôve</button><button id="ctr">Centre</button><button id="next" aria-label="Alcôve suivante">Alcôve →</button></div>
+  <div class="row"><button id="mode">1 · Visite</button><button id="all">Tout retourner</button><button id="quit">Menu</button></div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+{
+const PB="En quoi l'approche par le « système agri-urbain » permet-elle de saisir pourquoi, à Bobo-Dioulasso, l'agriculture persiste et se transforme dans la ville ?";
+const BL=["Introduction","I. Une ville faite par l'agriculture","II. Informalité et gouvernance tacite","III. Un système agraire urbain articulé","Conclusion"];
+const SUB=["Le seuil : définir, situer, problématiser","Interactions spatio-historiques (temps long)","Interactions système urbain / agriculture","Agriculture-élevage, ville-campagne","Bilan, portée, ouverture"];
+const HUE=[0xd9c7a3,0xe3a35b,0x6fae7c,0x7fa8d9,0xc79ad6];
+const W=[
+["Intro","Accroche et définitions",["Agriculture urbaine en expansion : on sépare d'habitude études urbaines et études agricoles","Système agri-urbain : grille pour lire les liens ville-agriculture à l'échelle ville-région","Auteurs : géographes Cirad / Inra, UMR Innovation"],"Dépasser la frontière études urbaines / études agricoles"],
+["Intro","Terrain et méthode",["Bobo-Dioulasso, ville secondaire, ≈ 360 km au SO de Ouagadougou","150 entretiens (2011-2013) : 20 institutionnels, 130 agriculteurs et commerçants","Photos aériennes 1981 et 1999, cartographie de terrain, documents"],"150 entretiens, photos 1981-1999"],
+["Intro","Problématique et annonce",["Pourquoi certaines agricultures persistent, migrent ou disparaissent ?","Trois groupes d'interactions = trois parties","I temps long · II système urbain · III système agraire urbain"],"La grille à trois étages"],
+["I","Des origines agricoles et marchandes",["Avant le XVe s. : villages agricoles (Sya)","Puis carrefour du commerce des produits agricoles entre Sahel et côte","→ l'agriculture est au fondement de la ville"],"Sya : la ville naît de l'agriculture"],
+["I","La rupture coloniale",["Expropriations, forêts classées (bois pour le chemin de fer)","Introduction du maraîchage","Usine de coton 1923, rail 1934 : ville agro-industrielle"],"Forêts classées, coton 1923, rail 1934"],
+["I","Urbanisation et recomposition",["≈ 52 000 hab. (1960) → ≈ 500 000 (2010)","Lotissements de 1983 sur les terres agricoles ; forêts classées et bords du Houet épargnés","Bama (1968) : plaine rizicole = projet régional, devenue zone maraîchère"],"×10 en 50 ans ; Bama = régional"],
+["II","Une morphologie à trois espaces",["Zones loties, zones non loties, espaces naturels protégés","L'agriculture se loge dans les interstices et les espaces protégés","Ex. : maraîchage le long du Houet, vergers de manguiers"],"Loti / non loti / protégé"],
+["II","Économie informelle et pluriactivité",["Agriculture = stratégie de survie pour les uns, placement pour les plus aisés","≈ 1 200 ménages maraîchers, plus de 600 élevages porcins et bovins","Pluriactivité : usine de coton saisonnière, petit commerce"],"Survie ou investissement"],
+["II","La gouvernance tacite",["Compromis négociés, tolérance du service d'hygiène, réseaux personnels","Contrats agroforestiers en forêt classée ; plus de 70 ha de maraîchage dans le camp militaire ; porcs dans les vergers","Déchets recyclés hors circuit officiel (charretiers, chauffeurs municipaux, associations)"],"L'informel toléré fait tenir le système"],
+["III","Complémentarités agriculture-élevage",["Bovins urbains nourris de résidus et de sous-produits agro-industriels (tourteau de coton, drêche, son de maïs)","Fumier vendu aux maraîchers ou envoyé à plus de 15 km (bananes, papayes)","L'élevage, angle mort des études, est central"],"Le fumier relie les activités"],
+["III","Les liens ville-campagne",["Saison des pluies (≈ 5 mois) : troupeaux urbains sur les pâturages ruraux","Maraîchage urbain calé pour éviter les pics de production rurale","Parcelles ≤ 0,1 ha en ville contre 0,5 à 2 ha au rural ; marché local contre vente en gros"],"Ville et campagne se répondent"],
+["III","Les solidarités internes",["Revenus du maraîchage → céréales cultivées en forêt","Gros éleveurs de porcs = référents techniques des petits","Verrats prêtés, savoir-faire partagés"],"Un système, pas des activités isolées"],
+["Ccl","Bilan",["L'agriculture a fait la ville ; les agriculteurs mobilisent foncier, marchés, savoir-faire","L'informel est au cœur : politique faible mais tolérante, qui avantage certains et en fragilise d'autres","L'élevage pèse dans la durabilité de l'agriculture urbaine"],"Agriculture actrice, informel central, élevage clé"],
+["Ccl","Portée et limites",["Concept présenté comme exploratoire : limites spatiales et temporelles du système à fixer","Une seule ville, une thèse ; chiffres en partie estimés","Comparaison avec les villes du Nord à peine esquissée"],"Exploratoire, un seul cas"],
+["Ccl","Ouverture",["Plaider pour une gouvernance adaptative qui intègre l'agriculture à la planification urbaine","Comparer : agriculture urbaine vivrière au Sud, plus récréative et militante au Nord","Le concept est-il transposable à d'autres villes ?"],"Gouvernance adaptative, comparaison Nord-Sud"]
+].map((x,i)=>({tag:x[0],t:x[1],body:x[2],k:x[3],b:Math.floor(i/3),j:i%3,i,rev:false}));
+W.forEach(w=>w.code=w.b===0?`Intro.${w.j+1}`:w.b===4?`Ccl.${w.j+1}`:`${w.tag}.${"ABC"[w.j]}`);
+const EMO=["🌾","🧭","❓","🏘️","🚂","🏗️","🗺️","🧺","🤝","🐄","🌧️","🐖","⚖️","🔍","🌍"];
+const MUR=[["#5a4c38","#17120d","📜 🌍 🔎"],["#8a5426","#24140a","🏺 🚂 🏙️"],["#2f6b3e","#0d1f12","🗺️ 🤝 🌳"],["#2f5784","#0c1726","🐄 🌾 🌧️"],["#6a4a7c","#1c1224","⚖️ 🔍 🌍"]];
+const TR=["→ I : d'où viennent ces liens ?","→ II : comment tiennent-ils aujourd'hui ?","→ III : comment l'agriculture s'organise-t-elle ?","→ Conclusion : que vaut la grille ?",""];
+const $=id=>document.getElementById(id);
+let missed=new Set();try{missed=new Set(JSON.parse(localStorage.getItem("boboMiss")||"[]"))}catch(e){}
+const saveMiss=()=>{try{localStorage.setItem("boboMiss",JSON.stringify([...missed]))}catch(e){}};
+let mode="visite",running=false;
+$("sMode").onclick=e=>{const b=e.target.closest("button");if(!b)return;[...$("sMode").children].forEach(x=>x.classList.toggle("on",x===b));mode=b.dataset.v};
+
+/* ---------- scène ---------- */
+const cv=$("cv"),R=new THREE.WebGLRenderer({canvas:cv,antialias:true});
+R.setPixelRatio(Math.min(devicePixelRatio,2));R.xr.enabled=true;
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x07060a);scene.fog=new THREE.Fog(0x07060a,16,36);
+const camera=new THREE.PerspectiveCamera(72,1,.05,80);
+const dolly=new THREE.Group();dolly.add(camera);scene.add(dolly);
+const stage=new THREE.Group(),inner=new THREE.Group();stage.add(inner);
+scene.add(new THREE.HemisphereLight(0xf0d8b0,0x1a120c,.6));
+const top=new THREE.PointLight(0xe3a35b,.9,30);top.position.set(0,9,0);scene.add(top);
+
+const RW=13.8,RS=8.8,RP=11.7,N=5;
+const floor=new THREE.Mesh(new THREE.CircleGeometry(RW,80),new THREE.MeshStandardMaterial({color:0x1a140f,roughness:.95}));
+floor.rotation.x=-Math.PI/2;scene.add(floor);
+const wall=new THREE.Mesh(new THREE.CylinderGeometry(RW,RW,7,80,1,true),new THREE.MeshStandardMaterial({color:0x18120e,roughness:1,side:THREE.BackSide}));
+wall.position.y=3.5;scene.add(wall);
+const dome=new THREE.Mesh(new THREE.SphereGeometry(RW,48,16,0,Math.PI*2,0,Math.PI/2),new THREE.MeshBasicMaterial({color:0x0a0810,side:THREE.BackSide}));
+dome.position.y=7;scene.add(dome);
+const stars=new THREE.BufferGeometry(),sp=new Float32Array(600*3);
+for(let i=0;i<600;i++){const u=Math.random()*6.283,v=Math.random()*1.2+.2,r=RW*.97;sp[i*3]=Math.cos(u)*Math.cos(v)*r;sp[i*3+1]=7+Math.sin(v)*r;sp[i*3+2]=Math.sin(u)*Math.cos(v)*r}
+stars.setAttribute("position",new THREE.BufferAttribute(sp,3));scene.add(new THREE.Points(stars,new THREE.PointsMaterial({color:0xffe2b8,size:.05})));
+
+function txtCanvas(w,h){const c=document.createElement("canvas");c.width=w;c.height=h;return c}
+const SERIF='"Cormorant Garamond",Georgia,serif',SANS='-apple-system,Segoe UI,sans-serif';
+function fitFont(g,t,max,size,style,fam){fam=fam||SERIF;do{g.font=`${style} ${size}px ${fam}`;size-=4}while(g.measureText(t).width>max&&size>24);return size+4}
+function wrap(g,t,max){const w=t.split(" "),L=[];let l="";w.forEach(x=>{const n=l?l+" "+x:x;if(g.measureText(n).width>max&&l){L.push(l);l=x}else l=n});L.push(l);return L}
+function rr(g,x,y,w,h,r){g.beginPath();g.roundRect?g.roundRect(x,y,w,h,r):g.rect(x,y,w,h)}
+
+const angOf=k=>k/N*Math.PI*2-Math.PI/2;
+const pads=[],plates=[],objs=[];
+
+/* colonne centrale : la problématique */
+const col0=new THREE.Mesh(new THREE.CylinderGeometry(.3,.4,6.4,24),new THREE.MeshStandardMaterial({color:0x2a2018,roughness:.6,emissive:0x3a2208,emissiveIntensity:.5}));
+col0.position.y=3.2;scene.add(col0);
+const pbC=txtCanvas(1024,512),pbT=new THREE.CanvasTexture(pbC);
+function paintPB(){const g=pbC.getContext("2d");g.clearRect(0,0,1024,512);g.fillStyle="rgba(12,9,7,.9)";rr(g,4,4,1016,504,30);g.fill();g.strokeStyle="#e3a35b";g.lineWidth=4;g.stroke();
+  g.textAlign="center";g.textBaseline="middle";g.fillStyle="#e3a35b";g.font=`600 40px ${SANS}`;g.fillText("PROBLÉMATIQUE",512,62);
+  g.fillStyle="#fbf3e4";g.font=`italic 600 54px ${SERIF}`;const L=wrap(g,PB,920);L.forEach((l,i)=>g.fillText(l,512,150+i*66));
+  g.fillStyle="rgba(220,205,185,.8)";g.font=`500 30px ${SANS}`;g.fillText("Robineau & Soulard · NSS 25(1) · 2017",512,460);pbT.needsUpdate=true}
+const pbPanels=[];
+for(let k=0;k<1;k++){const a=Math.PI/2,p=new THREE.Mesh(new THREE.PlaneGeometry(2.2,1.1),new THREE.MeshBasicMaterial({map:pbT,transparent:true}));
+  p.position.set(Math.cos(a)*.45,2.55,Math.sin(a)*.45);p.lookAt(Math.cos(a)*6,2.55,Math.sin(a)*6);scene.add(p);pbPanels.push(p)}
+const crown=new THREE.Mesh(new THREE.TorusGeometry(1.9,.04,8,80),new THREE.MeshBasicMaterial({color:0xe3a35b}));crown.rotation.x=Math.PI/2;crown.position.y=4.8;scene.add(crown);
+
+for(let k=0;k<N;k++){
+  const a=angOf(k),col=new THREE.Color(HUE[k]),isPart=k>=1&&k<=3;
+  const pad=new THREE.Mesh(new THREE.CircleGeometry(2.4,48),new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:.1}));
+  pad.rotation.x=-Math.PI/2;pad.position.set(Math.cos(a)*(RS+.9),.015,Math.sin(a)*(RS+.9));pad.userData={alc:k};scene.add(pad);pads.push(pad);
+  const edge=new THREE.Mesh(new THREE.RingGeometry(2.36,2.42,64),new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:.45}));
+  edge.rotation.x=-Math.PI/2;edge.position.copy(pad.position);edge.position.y=.02;scene.add(edge);
+  /* faisceau : colonne → alcôve (plus épais pour les trois parties) */
+  {const len=RS-.6,bm=new THREE.Mesh(new THREE.BoxGeometry(len,isPart?.05:.02,isPart?.22:.08),new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:isPart?.75:.35}));
+   bm.position.set(Math.cos(a)*(len/2+.6),isPart?4.8:.03,Math.sin(a)*(len/2+.6));bm.rotation.y=-a;scene.add(bm);
+   if(isPart){const fl=new THREE.Mesh(new THREE.PlaneGeometry(len,.12),new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:.5}));fl.rotation.x=-Math.PI/2;fl.rotation.z=-a;fl.position.set(Math.cos(a)*(len/2+.6),.025,Math.sin(a)*(len/2+.6));scene.add(fl)}}
+  /* arche */
+  {const h=isPart?6.6:5.6,ar=new THREE.Mesh(new THREE.TorusGeometry(3.2,.12,10,40,Math.PI),new THREE.MeshStandardMaterial({color:col,roughness:.5,emissive:col,emissiveIntensity:.25}));
+   ar.position.set(Math.cos(a)*(RW-.7),h-3.2,Math.sin(a)*(RW-.7));ar.lookAt(0,h-3.2,0);ar.scale.y=1.05;scene.add(ar);
+   [-1,1].forEach(s=>{const pa=a+s*.245,pl=new THREE.Mesh(new THREE.CylinderGeometry(.13,.16,h-3.2,12),new THREE.MeshStandardMaterial({color:col,roughness:.6,emissive:col,emissiveIntensity:.15}));pl.position.set(Math.cos(pa)*(RW-.75),(h-3.2)/2,Math.sin(pa)*(RW-.75));scene.add(pl)})}
+  const c=txtCanvas(1024,300),g=c.getContext("2d");g.textAlign="center";g.textBaseline="middle";
+  g.fillStyle="#"+col.getHexString();g.font=`600 46px ${SANS}`;g.fillText(SUB[k],512,48);
+  g.font=`600 ${fitFont(g,BL[k],990,110,"600")}px ${SERIF}`;g.fillStyle="#fbf3e4";g.fillText(BL[k],512,150);
+  if(TR[k]){g.fillStyle="rgba(230,215,190,.75)";g.font=`italic 500 44px ${SERIF}`;g.fillText(TR[k],512,250)}
+  const t=new THREE.Mesh(new THREE.PlaneGeometry(4.6,1.35),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c),transparent:true}));
+  t.position.set(Math.cos(a)*(RW-.15),isPart?4.55:4.2,Math.sin(a)*(RW-.15));t.lookAt(0,t.position.y,0);scene.add(t);
+  {const mc=txtCanvas(1024,400),mg=mc.getContext("2d"),gr=mg.createLinearGradient(0,0,0,400);gr.addColorStop(0,MUR[k][0]);gr.addColorStop(1,MUR[k][1]);mg.fillStyle=gr;mg.fillRect(0,0,1024,400);
+   mg.globalAlpha=.4;mg.font="150px serif";mg.textAlign="center";mg.textBaseline="middle";mg.fillText(MUR[k][2],512,150);mg.globalAlpha=1;
+   const mu=new THREE.Mesh(new THREE.PlaneGeometry(7.4,3.2),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(mc),transparent:true,opacity:.7}));
+   mu.position.set(Math.cos(a)*(RW-.55),1.9,Math.sin(a)*(RW-.55));mu.lookAt(0,1.9,0);scene.add(mu)}
+  const lamp=new THREE.PointLight(col,.8,7);lamp.position.set(Math.cos(a)*(RP-.6),2.8,Math.sin(a)*(RP-.6));scene.add(lamp);
+}
+const pedMat=new THREE.MeshStandardMaterial({color:0x2e2620,roughness:.6});
+const PW=1.75,PH=1.3,DA=.165;
+W.forEach(w=>{
+  const a=angOf(w.b)+(w.j-1)*DA,x=Math.cos(a)*RP,z=Math.sin(a)*RP;
+  const ped=new THREE.Mesh(new THREE.CylinderGeometry(.2,.26,.8,20),pedMat);ped.position.set(x,.4,z);scene.add(ped);
+  const ec=txtCanvas(192,160),eg=ec.getContext("2d");eg.font="112px serif";eg.textAlign="center";eg.textBaseline="middle";eg.fillText(EMO[w.i],96,88);
+  const o=new THREE.Mesh(new THREE.PlaneGeometry(.5,.42),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(ec),transparent:true}));
+  o.position.set(Math.cos(a)*(RP-.02),1.05,Math.sin(a)*(RP-.02));o.lookAt(0,1.05,0);o.userData={w};scene.add(o);objs.push(o);w.obj=o;w.ped=ped;
+  const c=txtCanvas(896,666);w.c=c;w.tex=new THREE.CanvasTexture(c);
+  const p=new THREE.Mesh(new THREE.PlaneGeometry(PW,PH),new THREE.MeshBasicMaterial({map:w.tex,transparent:true}));
+  p.position.set(Math.cos(a)*(RP-.05),2.0,Math.sin(a)*(RP-.05));p.lookAt(0,2.0,0);p.userData={w};scene.add(p);plates.push(p);w.mesh=p;
+});
+function paint(w){const g=w.c.getContext("2d"),col="#"+new THREE.Color(HUE[w.b]).getHexString(),show=mode==="visite"||mode==="trajet"||w.rev,ms=missed.has(w.i),CW=896,CH=666;
+  g.clearRect(0,0,CW,CH);g.fillStyle="rgba(12,9,7,.9)";rr(g,4,4,CW-8,CH-8,26);g.fill();
+  g.strokeStyle=ms?"#f2836b":col;g.globalAlpha=ms?1:.7;g.lineWidth=ms?9:4;g.stroke();g.globalAlpha=1;g.textBaseline="middle";
+  g.textAlign="left";g.fillStyle=col;g.font=`700 38px ${SANS}`;g.fillText(w.code,36,52);
+  g.textAlign="center";g.fillStyle="#fbf3e4";g.font=`600 ${fitFont(g,w.t,820,64,"600")}px ${SERIF}`;g.fillText(w.t,CW/2,112);
+  g.strokeStyle=col;g.globalAlpha=.5;g.lineWidth=2;g.beginPath();g.moveTo(80,160);g.lineTo(CW-80,160);g.stroke();g.globalAlpha=1;
+  if(show){g.textAlign="left";g.font=`500 31px ${SANS}`;let y=205;
+    w.body.forEach(b=>{const L=wrap(g,b,770);g.fillStyle=col;g.beginPath();g.arc(48,y,7,0,6.3);g.fill();g.fillStyle="rgba(240,232,218,.95)";L.forEach(l=>{if(y<CH-30)g.fillText(l,70,y);y+=40});y+=14})}
+  else{g.textAlign="center";g.fillStyle="rgba(240,232,218,.7)";g.font=`italic 500 40px ${SERIF}`;g.fillText("Récite : idées, chiffres, exemples",CW/2,300);
+    g.fillStyle=col;g.font=`600 150px ${SERIF}`;g.fillText("?",CW/2,450)}
+  w.tex.needsUpdate=true}
+function paintAll(){W.forEach(paint);paintPB();count()}
+function count(){const r=W.filter(w=>w.rev).length;$("cnt").textContent=q?`${missed.size} sous-partie${missed.size>1?"s":""} à revoir · touche le panneau pour répondre`:mode==="retrouve"?`${r} / 15 plaques retournées`:"Lis les trois plaques, puis alcôve suivante"}
+
+/* ---------- déplacements ---------- */
+let at=-1,yaw=0,pitch=0,tgt=null,vy=0;const vp=new THREE.Vector3();
+function place(){inner.rotation.y=-vy;inner.position.set(-vp.x,0,-vp.z).applyAxisAngle(new THREE.Vector3(0,1,0),-vy)}
+function goto(k){at=k;let p,y;
+  if(k<0){p=new THREE.Vector3(0,0,3.6);y=0}
+  else{const a=angOf(k);const rs=R.xr.isPresenting||innerWidth>innerHeight?RS:7.2;p=new THREE.Vector3(Math.cos(a)*rs,0,Math.sin(a)*rs);y=Math.atan2(-Math.cos(a),-Math.sin(a))}
+  tgt={p,y,t:0,p0:vp.clone(),y0:vy};
+  $("where").textContent=k<0?"Centre : la problématique":BL[k];
+  if(!R.xr.isPresenting)pitch=q?-.2:(k<0?.08:.02);applyVis()}
+function flip(w){if(mode==="visite"){w.mesh.scale.setScalar(1.08);setTimeout(()=>w.mesh.scale.setScalar(1),250);return}w.rev=!w.rev;paint(w);count()}
+const ray=new THREE.Raycaster(),mv=new THREE.Vector2();
+function hit(){const h=ray.intersectObjects(q?[qpanel]:[...(kiosk.visible?[kiosk]:[]),...plates,...objs,...pads],false)[0];if(!h)return;const u=h.object.userData;
+  if(u.quiz){panelClick(h.uv);return}if(u.kiosk){const i=Math.floor(((1-h.uv.y)*640-130)/125);if(i>=0&&i<4)setMode(MODES[i]);return}
+  if(u.w){if(at!==u.w.b){goto(u.w.b)}else flip(u.w)}else if(u.alc!==undefined)goto(u.alc)}
+
+let down=null;
+cv.addEventListener("pointerdown",e=>{down={x:e.clientX,y:e.clientY,yaw,pitch,m:false};cv.setPointerCapture(e.pointerId)});
+cv.addEventListener("pointermove",e=>{if(!down)return;const dx=e.clientX-down.x,dy=e.clientY-down.y;if(Math.hypot(dx,dy)>6)down.m=true;
+  if(down.m){yaw=down.yaw+dx*.005;pitch=Math.max(-1.2,Math.min(1.2,down.pitch+dy*.004))}});
+cv.addEventListener("pointerup",e=>{if(down&&!down.m){mv.set(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1);ray.setFromCamera(mv,camera);hit()}down=null});
+addEventListener("keydown",e=>{if(!running)return;if(e.key==="ArrowRight")goto((at+1+N)%N);if(e.key==="ArrowLeft")goto((at<0?0:at-1+N)%N)});
+
+const ctrls=[0,1].map(i=>{const c=R.xr.getController(i);
+  const line=new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(),new THREE.Vector3(0,0,-1)]),new THREE.LineBasicMaterial({color:0xe3a35b,transparent:true,opacity:.7}));
+  line.scale.z=12;c.add(line);
+  c.addEventListener("select",()=>{const m=new THREE.Matrix4().extractRotation(c.matrixWorld);ray.ray.origin.setFromMatrixPosition(c.matrixWorld);ray.ray.direction.set(0,0,-1).applyMatrix4(m);hit()});
+  c.addEventListener("squeezestart",()=>{c.updateMatrixWorld(true);stage.updateMatrix();grab={c,m:new THREE.Matrix4().copy(c.matrixWorld).invert().multiply(stage.matrix)}});
+  c.addEventListener("squeezeend",()=>{if(grab&&grab.c===c)grab=null});dolly.add(c);return c});
+let grab=null,btn={};
+function resetStage(){stage.position.set(0,0,0);stage.quaternion.set(0,0,0,1);stage.scale.set(1,1,1)}
+function pollPads(){const s=R.xr.getSession();if(!s)return;for(const src of s.inputSources){const g=src.gamepad;if(!g)continue;[4,5].forEach(b=>{const k=src.handedness+b,p=!!(g.buttons[b]&&g.buttons[b].pressed);if(p&&!btn[k]){b===5?resetStage():goto(-1)}btn[k]=p})}}
+
+$("prev").onclick=()=>goto((at<0?0:at-1+N)%N);$("next").onclick=()=>goto((at+1+N)%N);$("ctr").onclick=()=>goto(-1);
+$("mode").onclick=()=>setMode(MODES[(MODES.indexOf(mode)+1)%4]);
+$("all").onclick=()=>{const any=W.some(w=>!w.rev);W.forEach(w=>w.rev=any);paintAll()};
+$("quit").onclick=()=>{running=false;$("hud").style.display="none";$("menu").style.display="block";R.xr.getSession()?.end().catch(()=>{})};
+
+[...scene.children].filter(o=>o!==dolly).forEach(o=>inner.add(o));scene.add(stage);
+const MODES=["visite","retrouve","trajet","hors"],MLAB={visite:"1 · Visite",retrouve:"2 · Retrouve",trajet:"3 · Trajet",hors:"4 · Hors salle"};
+let q=null,yawT=0;
+const kc=txtCanvas(1024,640),ktex=new THREE.CanvasTexture(kc),kiosk=new THREE.Mesh(new THREE.PlaneGeometry(1.6,1),new THREE.MeshBasicMaterial({map:ktex,transparent:true}));
+kiosk.position.set(0,.85,1.9);kiosk.rotation.x=-.4;kiosk.userData={kiosk:true};inner.add(kiosk);
+const qc=txtCanvas(1024,512),qtex=new THREE.CanvasTexture(qc),qpanel=new THREE.Mesh(new THREE.PlaneGeometry(1.6,.8),new THREE.MeshBasicMaterial({map:qtex,transparent:true}));
+qpanel.position.set(0,.8,-2.1);qpanel.rotation.x=-.5;qpanel.userData={quiz:true};qpanel.visible=false;const qpivot=new THREE.Group();qpivot.add(qpanel);stage.add(qpivot);
+const halo=new THREE.Mesh(new THREE.TorusGeometry(.3,.025,8,40),new THREE.MeshBasicMaterial({color:0xfff0c8}));halo.visible=false;inner.add(halo);
+function drawKiosk(){const g=kc.getContext("2d");g.clearRect(0,0,1024,640);g.fillStyle="rgba(12,9,7,.9)";rr(g,4,4,1016,632,28);g.fill();g.textAlign="center";g.textBaseline="middle";
+  g.fillStyle="#e3a35b";g.font=`600 54px ${SERIF}`;g.fillText(`Choisis ton étape · ${missed.size} à revoir`,512,70);
+  MODES.forEach((m,i)=>{const y=130+i*125;g.fillStyle=m===mode?"#6fae7c":"#231c17";rr(g,60,y,904,105,22);g.fill();g.fillStyle="#fbf3e4";g.font=`600 58px ${SERIF}`;g.fillText(MLAB[m],512,y+54)});ktex.needsUpdate=true}
+function drawPanel(top,main,sub,btns){const g=qc.getContext("2d");g.clearRect(0,0,1024,512);g.fillStyle="rgba(12,9,7,.93)";rr(g,4,4,1016,504,28);g.fill();g.strokeStyle="#e3a35b";g.lineWidth=3;g.stroke();
+  g.textAlign="center";g.textBaseline="middle";g.fillStyle="#e3a35b";g.font=`500 ${fitFont(g,top,960,36,"500",SANS)}px ${SANS}`;g.fillText(top,512,50);
+  g.fillStyle="#fbf3e4";g.font=`600 ${fitFont(g,main,960,96,"600")}px ${SERIF}`;g.fillText(main,512,148);
+  g.fillStyle="rgba(225,212,195,.95)";g.font=`italic 500 42px ${SERIF}`;wrap(g,sub||"",940).slice(0,3).forEach((l,i)=>g.fillText(l,512,236+i*46));
+  q.btns=btns;const w=980/btns.length;btns.forEach((b,i)=>{g.fillStyle=b.c||"#231c17";rr(g,22+i*w+8,380,w-16,112,22);g.fill();g.fillStyle="#fbf3e4";g.font=`600 ${fitFont(g,b.t,w-50,54,"600")}px ${SERIF}`;g.fillText(b.t,22+i*w+w/2,436)});qtex.needsUpdate=true}
+function applyVis(){inner.visible=!(q&&q.m==="hors");const cw=q&&!q.done?q.list[q.i]:null;W.forEach(w=>{const v=!q||(q.m==="trajet"&&q.shown&&cw===w);w.mesh.visible=v;w.obj.visible=v});
+  kiosk.visible=!q&&at<0;qpanel.visible=!!q;halo.visible=!!(q&&q.m==="trajet"&&!q.done)}
+const shuf=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+function setMode(m){mode=m;$("mode").textContent=MLAB[m];[...$("sMode").children].forEach(x=>x.classList.toggle("on",x.dataset.v===m));
+  if(m==="trajet"||m==="hors"){q={m,i:0,ok:0,shown:false,done:false,list:m==="trajet"?W.slice():[...shuf(W.filter(w=>missed.has(w.i))),...shuf(W.filter(w=>!missed.has(w.i)))]};yaw=0;paintAll();showQ()}
+  else{const was=q;q=null;yawT=0;paintAll();if(was)goto(-1);else applyVis()}drawKiosk()}
+function showQ(){const w=q.list[q.i],n=`${q.i+1} / ${q.list.length}`;q.shown=false;
+  if(q.m==="trajet"){halo.position.set(w.obj.position.x,1.05,w.obj.position.z);halo.lookAt(0,1.05,0);const d=(w.j-1)*DA,rs=R.xr.isPresenting||innerWidth>innerHeight?RS:7.2;yawT=-Math.atan2(RP*Math.sin(d),RP*Math.cos(d)-rs);if(at!==w.b)goto(w.b);else if(!R.xr.isPresenting)yaw=yawT;
+    drawPanel(`Trajet · ${n} · dis le titre et l'idée de cette place`,w.code,BL[w.b],[{t:"Voir",c:"#3f6e8f",a:"see"},{t:"Arrêter",a:"stop"}])}
+  else{$("where").textContent="Hors de la salle";yawT=0;if(!R.xr.isPresenting){pitch=-.2;yaw=0}drawPanel(`Hors salle · ${n} · récite le contenu`,`${w.code} · ${w.t}`,"Idées, chiffres, exemples : à voix haute",[{t:"Voir",c:"#3f6e8f",a:"see"},{t:"Arrêter",a:"stop"}])}
+  applyVis();count()}
+function panelClick(uv){if((1-uv.y)*512<370)return;const b=q.btns[Math.min(q.btns.length-1,Math.floor((uv.x*1024-22)/(980/q.btns.length)))];if(!b)return;const w=q.list[q.i];
+  if(b.a==="see"){q.shown=true;drawPanel(`${w.code} · ${BL[w.b]}`,w.t,w.k+" · "+w.body[0],[{t:"Je l'avais",c:"#3f8f62",a:"ok"},{t:"Pas su",c:"#b0553f",a:"ko"},{t:"Arrêter",a:"stop"}]);applyVis()}
+  else if(b.a==="ok"||b.a==="ko"){if(b.a==="ok"){missed.delete(w.i);q.ok++}else missed.add(w.i);saveMiss();paint(w);q.i++;q.i>=q.list.length?finishQ():showQ()}
+  else if(b.a==="stop")q.done?setMode("visite"):finishQ()}
+function finishQ(){const n=q.i;q.done=true;drawPanel("Terminé",`${q.ok} / ${n} retrouvées`,`${missed.size} sous-partie${missed.size>1?"s":""} à revoir, cerclées de rouge dans la salle.`,[{t:"Retour à la salle",c:"#3f6e8f",a:"stop"}]);applyVis();count()}
+function resize(){if(R.xr.isPresenting)return;const w=innerWidth,h=innerHeight;R.setSize(w,h,false);camera.aspect=w/h;camera.fov=w<h?88:72;camera.updateProjectionMatrix()}
+addEventListener("resize",resize);resize();
+
+let last=0;
+R.setAnimationLoop(now=>{const dt=Math.min(.1,(now-(last||now))/1000);last=now;const t=now/1000;
+  objs.forEach((o,i)=>{o.position.y=1.05+Math.sin(t*1.1+i)*.03});crown.rotation.z=t*.15;
+  if(tgt){tgt.t=Math.min(1,tgt.t+dt/.9);const e=.5-.5*Math.cos(Math.PI*tgt.t);vp.lerpVectors(tgt.p0,tgt.p,e);
+    let d=tgt.y-tgt.y0;d=Math.atan2(Math.sin(d),Math.cos(d));vy=tgt.y0+d*e;place();if(!R.xr.isPresenting&&tgt.t<1)yaw+=(yawT-yaw)*e;if(tgt.t>=1){if(!R.xr.isPresenting)yaw=yawT;tgt=null}}
+  if(grab){grab.c.updateMatrixWorld(true);new THREE.Matrix4().multiplyMatrices(grab.c.matrixWorld,grab.m).decompose(stage.position,stage.quaternion,stage.scale)}
+  if(R.xr.isPresenting)pollPads();
+  qpivot.rotation.y=R.xr.isPresenting?0:yaw;
+  if(!R.xr.isPresenting){camera.position.set(0,1.6,0);camera.rotation.set(pitch,yaw,0,"YXZ")}
+  R.render(scene,camera)});
+
+function start(){running=true;q=null;W.forEach(w=>w.rev=false);
+  $("menu").style.display="none";$("hud").style.display=R.xr.isPresenting?"none":"flex";vp.set(0,0,3.6);vy=0;place();resetStage();yaw=0;pitch=.08;goto(-1);resize();setMode(mode)}
+$("scrGo").onclick=()=>{document.documentElement.requestFullscreen?.().catch(()=>{});start()};
+$("vrGo").onclick=()=>navigator.xr.requestSession("immersive-vr",{optionalFeatures:["local-floor"]}).then(s=>{R.xr.setReferenceSpaceType("local-floor");R.xr.setSession(s);
+  s.addEventListener("end",()=>{if(running){$("hud").style.display="flex";resize()}});start()})
+  .catch(()=>{$("msg").textContent="Le navigateur a refusé la VR. Recharge la page dans le navigateur du casque et réessaie."});
+if(navigator.xr?.isSessionSupported){navigator.xr.isSessionSupported("immersive-vr").then(ok=>{$("vrGo").disabled=!ok;$("msg").textContent=ok?"Casque détecté : touche « Entrer en VR ».":"Pas de VR ici : visite sur l'écran, ou ouvre la page dans le navigateur du casque."}).catch(()=>{$("msg").textContent="VR bloquée sur cette page : visite sur l'écran."})}
+else $("msg").textContent="Pas de VR ici : visite sur l'écran, ou ouvre la page dans le navigateur du casque.";
+(document.fonts?document.fonts.load(`600 60px "Cormorant Garamond"`):Promise.resolve()).catch(()=>{}).then(()=>{if(running)paintAll()});
+paintAll();
+window.__dbg={get q(){return q},panelClick,setMode,missed,goto,flip,W,look:(y,p)=>{yaw=y;pitch=p}};
+}
+</script>
+</body>
+</html>
