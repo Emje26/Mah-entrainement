@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>La Estatua · téléphone, 15 min</title>
+<script src="data.js"></script>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#000;color:#f2f2f2;font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overscroll-behavior:none}
+#ui{padding:26px 22px;max-width:520px;margin:0 auto}
+h1{font-size:30px;margin:0 0 4px;letter-spacing:-.5px}
+p{color:#9a9a9a;margin:6px 0}
+.lab{font-size:12px;letter-spacing:1.5px;text-transform:uppercase;color:#8a8a8a;margin:20px 0 8px}
+.row{display:grid;gap:8px}.c2{grid-template-columns:repeat(2,1fr)}.c3{grid-template-columns:repeat(3,1fr)}.c4{grid-template-columns:repeat(4,1fr)}
+button{font:inherit;color:inherit;background:none;border:1px solid #333;border-radius:12px;padding:12px 8px;cursor:pointer}
+button[aria-pressed=true]{background:#f2f2f2;color:#000;border-color:#f2f2f2}
+button small{display:block;opacity:.65;font-size:12px}
+#go{width:100%;margin-top:22px;padding:18px;font-size:18px;font-weight:700;background:#f2f2f2;color:#000;border-color:#f2f2f2}
+#st{min-height:24px;color:#ffb020}
+#hint{font-size:14px;min-height:44px}
+ul{color:#9a9a9a;padding-left:20px;font-size:14px}ul b{color:#f2f2f2}
+#stage{position:fixed;inset:0;display:none;background:#000;touch-action:none;user-select:none;-webkit-user-select:none}
+#stage.on{display:block}
+#dot{position:absolute;left:50%;top:50%;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;background:#fff}
+#fr{position:absolute;left:12px;right:12px;bottom:calc(50% + 26px);text-align:center;color:#a8a8a8;font-size:18px}
+#es{position:absolute;left:12px;right:12px;top:calc(50% + 26px);text-align:center;font-size:29px;font-weight:700;line-height:1.2}
+#foot{position:absolute;left:12px;right:12px;bottom:18px;text-align:center;color:#5a5a5a;font-size:13px}
+#stage.dead{background:#c81e10}
+</style>
+</head>
+<body>
+<div id="ui">
+  <h1>La Estatua</h1>
+  <p>Version téléphone, 15 minutes : 2 blocs de 5 formules d'espagnol, puis rappel des 10. Tu bouges, le bloc repart à zéro.</p>
+
+  <div class="lab">Contrôle</div>
+  <div class="row c2" id="md">
+    <button data-m="capteur" aria-pressed="true">Téléphone en main<small>capteurs de mouvement</small></button>
+    <button data-m="pouce">Pouce posé<small>il ne glisse pas, il ne se lève pas</small></button>
+  </div>
+  <p id="hint"></p>
+
+  <div class="lab">Tolérance</div>
+  <div class="row c3" id="lv">
+    <button data-l="0">Rodage<small>8°</small></button>
+    <button data-l="1" aria-pressed="true">Dur<small>4°</small></button>
+    <button data-l="2">Statue<small>2°</small></button>
+  </div>
+
+  <div class="lab">Blocs de la séance</div>
+  <div class="row c4" id="bl">
+    <button data-b="0">1 et 2</button><button data-b="2">3 et 4</button><button data-b="4">5 et 6</button><button data-b="6">7 et 8</button>
+  </div>
+  <p id="what"></p>
+
+  <button id="go">Lancer les 15 minutes</button>
+  <p id="st"></p>
+  <ul>
+    <li><b>Son activé</b>, écouteurs conseillés. Coudes calés sur une table ou sur les genoux, le point à hauteur des yeux.</li>
+    <li>3 secondes sans bouger et ça démarre tout seul. <b>Point blanc</b> : tu écoutes. <b>Point orange</b> : tu dis l'espagnol à voix haute, avant la voix.</li>
+    <li>Écran rouge : tu as bougé, le bloc recommence.</li>
+  </ul>
+</div>
+
+<div id="stage"><div id="fr"></div><div id="dot"></div><div id="es"></div><div id="foot"></div></div>
+<audio id="A" src="voz.mp3" preload="auto" playsinline></audio>
+
+<script>
+const $=i=>document.getElementById(i),D=window.DATA,A=$('A');
+const FAST=location.search.includes('fast'),TS=FAST?0.01:1;
+const LV=[{ang:8,rate:60,px:22},{ang:4,rate:35,px:14},{ang:2,rate:20,px:8}];
+const G={mode:'idle',run:0,gen:0,deaths:0,best:0,t0:0,ctrl:'capteur',lvl:1,b0:0};
+const M={ok:FAST,g:[0,9.8,0],rate:0,last:0},TH={down:false,id:null,x:0,y:0,cx:0,cy:0};
+let ref=null,anc=null,tSet=0,settleRes=null,cur=null,wl=null;
+
+function sv(k,v){try{if(v===undefined)return JSON.parse(localStorage.getItem('estatua-m-'+k));localStorage.setItem('estatua-m-'+k,JSON.stringify(v))}catch(e){return null}}
+function pick(box,fn){$(box).onclick=e=>{const b=e.target.closest('button');if(!b)return;for(const x of $(box).children)x.setAttribute('aria-pressed',x===b);fn(b.dataset);paint()}}
+function paint(){
+  $('hint').textContent=G.ctrl==='capteur'?'Tu tiens le téléphone devant toi. La moindre inclinaison ou secousse et c\'est perdu : ta tête et tes mains doivent rester figées.':'Téléphone posé ou tenu, pouce sur l\'écran pendant tout le bloc. Il glisse ou il se lève : perdu.';
+  $('what').textContent='Bloc '+(G.b0+1)+' : '+D.blocs[G.b0]+'. Bloc '+(G.b0+2)+' : '+D.blocs[G.b0+1]+'.';
+}
+pick('md',d=>G.ctrl=d.m);pick('lv',d=>G.lvl=+d.l);pick('bl',d=>G.b0=+d.b);
+G.b0=[0,2,4,6].includes(sv('b0'))?sv('b0'):0;
+for(const x of $('bl').children)x.setAttribute('aria-pressed',+x.dataset.b===G.b0);paint();
+
+/* ---------- capteurs ---------- */
+addEventListener('devicemotion',e=>{
+  const a=e.accelerationIncludingGravity,r=e.rotationRate;if(!a||a.x==null)return;
+  M.ok=true;M.last=performance.now();
+  for(let i=0;i<3;i++)M.g[i]+=.25*([a.x,a.y,a.z][i]-M.g[i]);
+  M.rate=r?Math.hypot(r.alpha||0,r.beta||0,r.gamma||0):0;
+});
+const S=$('stage');
+S.addEventListener('pointerdown',e=>{e.preventDefault();if(TH.down)return;TH.down=true;TH.id=e.pointerId;TH.x=TH.cx=e.clientX;TH.y=TH.cy=e.clientY});
+S.addEventListener('pointermove',e=>{if(e.pointerId===TH.id){TH.cx=e.clientX;TH.cy=e.clientY}});
+function up(e){if(e.pointerId===TH.id){TH.down=false;TH.id=null}}
+S.addEventListener('pointerup',up);S.addEventListener('pointercancel',up);S.addEventListener('contextmenu',e=>e.preventDefault());
+function ang(a,b){const d=(a[0]*b[0]+a[1]*b[1]+a[2]*b[2])/(Math.hypot(...a)*Math.hypot(...b)||1);return Math.acos(Math.max(-1,Math.min(1,d)))*180/Math.PI}
+function snap(){return G.ctrl==='capteur'?M.g.slice():[TH.cx,TH.cy]}
+function moved(from,strict){
+  const L=LV[G.lvl];
+  if(G.ctrl==='capteur')return ang(M.g,from)>(strict?1.5:L.ang)||M.rate>(strict?15:L.rate);
+  return !TH.down||Math.hypot(TH.cx-from[0],TH.cy-from[1])>(strict?6:L.px);
+}
+
+/* ---------- boucle ---------- */
+setInterval(()=>{
+  const now=performance.now();
+  if(cur){if(cur.g!==undefined&&cur.g!==G.gen){A.pause();const c=cur;cur=null;c.rej('x')}
+    else if(A.currentTime>=cur.end||now>cur.tmax){A.pause();const c=cur;cur=null;c.res()}}
+  if(G.mode==='settle'){
+    if(G.ctrl==='pouce'&&!TH.down){ref=null;$('dot').style.transform='scale(4)';return}
+    if(!ref||moved(ref,true)){ref=snap();tSet=now}
+    const k=Math.min(1,(now-tSet)/(3000*TS));$('dot').style.transform='scale('+(4-3*k)+')';
+    if(k>=1){anc=snap();G.mode='armed';G.t0=now;$('dot').style.transform='';const f=settleRes;settleRes=null;f&&f()}
+  }else if(G.mode==='armed'&&moved(anc,false))die();
+},30);
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&G.mode==='armed')die()});
+
+function die(){G.best=Math.max(G.best,(performance.now()-G.t0)/1000);G.mode='free';G.gen++;G.deaths++}
+function settle(){return new Promise(r=>{col('#fff');show(G.ctrl==='pouce'?'Pose ton pouce et ne bouge plus':'Ne bouge plus','','Départ après 3 secondes d\'immobilité');ref=null;settleRes=r;G.mode='settle'})}
+function show(fr,es,foot){$('fr').textContent=fr||'';$('es').textContent=es||'';$('foot').textContent=foot||''}
+const col=c=>$('dot').style.background=c;
+function wait(s){const g=G.gen;return new Promise((r,j)=>setTimeout(()=>g===G.gen?r():j('x'),s*1000*TS))}
+const raw=s=>new Promise(r=>setTimeout(r,s*1000*TS));
+function clip(k,g){const c=D.clips[k];if(FAST)return g===undefined?raw(c[1]):wait(c[1]);
+  return new Promise((res,rej)=>{cur={end:c[0]+c[1]+.12,res,rej,g,tmax:performance.now()+(c[1]+2.5)*1000};try{A.currentTime=c[0]}catch(e){}A.play().catch(()=>{})})}
+const say=k=>clip(k,G.gen).then(()=>wait(.15));
+const shuf=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const idsOf=b=>D.items.map((it,i)=>it.b===b?i:-1).filter(i=>i>=0);
+
+async function encode(i,foot){const it=D.items[i];col('#fff');show(it.fr,it.es,foot);
+  await say('f'+i);await wait(.3);await say('e'+i);await wait(.8);await say('e'+i);await wait(.8);await say('e'+i);col('#ffa51f');await wait(5)}
+async function recall(i,foot){const it=D.items[i];col('#fff');show(it.fr,'',foot);
+  await say('f'+i);col('#ffa51f');await wait(7);col('#fff');show(it.fr,it.es,foot);await say('e'+i);await wait(1.3)}
+async function bloc(b,n){
+  const ids=idsOf(b),head='Bloc '+(b+1)+' · '+D.blocs[b]+' · ';
+  show('','Bloc '+(b+1),D.blocs[b]);await say('b'+b);
+  await say('nouveau');for(const i of ids)await encode(i,head+'nouveau');
+  await say('rappel');for(const i of shuf(ids))await recall(i,head+'rappel 1/4');
+  for(const i of shuf(ids))await recall(i,head+'rappel 2/4');
+  if(n===1){await say('anciennes');for(const i of shuf(idsOf(b-1)))await recall(i,head+'anciennes')}
+  await say('rappel');for(const i of shuf(ids))await recall(i,head+'rappel 3/4');
+  for(const i of shuf(ids))await recall(i,head+'rappel 4/4');
+}
+async function finale(){const all=idsOf(G.b0).concat(idsOf(G.b0+1));show('','Rappel final','');await say('final');for(const i of shuf(all))await recall(i,'Rappel final 1/2');for(const i of shuf(all))await recall(i,'Rappel final 2/2')}
+
+async function main(){
+  const me=++G.run,STEPS=[()=>bloc(G.b0,0),()=>bloc(G.b0+1,1),finale];
+  G.deaths=0;G.best=0;G.mode='free';col('#fff');show('Fixe le point','','Écoute la consigne');
+  await raw(.6);await clip('intro');await raw(.4);
+  for(let k=0;k<STEPS.length;k++){
+    for(;;){
+      await settle();if(me!==G.run)return;
+      try{await STEPS[k]();break}
+      catch(e){if(e!=='x')throw e;if(me!==G.run)return;
+        S.classList.add('dead');col('#fff');show('Perdu','Tu as bougé','Le bloc recommence · chutes : '+G.deaths);
+        try{navigator.vibrate&&navigator.vibrate(400)}catch(e){}
+        await raw(.5);await clip('perdu');await raw(.6);S.classList.remove('dead')}
+    }
+    G.best=Math.max(G.best,(performance.now()-G.t0)/1000);window.STEP=k+1;
+  }
+  G.mode='free';col('#39d98a');sv('b0',(G.b0+2)%8);
+  show('Terminé','Chutes : '+G.deaths,'Plus longue tenue : '+Math.floor(G.best/60)+' min '+String(Math.floor(G.best%60)).padStart(2,'0')+' s · touche pour sortir');
+  clip('fin');window.DONE=true;
+  S.addEventListener('pointerup',()=>location.reload(),{once:true});
+}
+
+$('go').onclick=async()=>{
+  $('st').textContent='';
+  try{A.muted=true;await A.play();A.pause();A.muted=false}catch(e){A.muted=false}
+  if(G.ctrl==='capteur'&&!FAST){
+    try{if(window.DeviceMotionEvent&&DeviceMotionEvent.requestPermission){const p=await DeviceMotionEvent.requestPermission();if(p!=='granted')throw 0}}
+    catch(e){$('st').textContent='Capteurs refusés. Autorise le mouvement, ou passe en « Pouce posé ».';return}
+    await new Promise(r=>setTimeout(r,700));
+    if(!M.ok){$('st').textContent='Ce téléphone ne donne pas ses capteurs à la page. Passe en « Pouce posé ».';return}
+  }
+  try{navigator.wakeLock&&navigator.wakeLock.request('screen').then(w=>wl=w).catch(()=>{})}catch(e){}
+  try{document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen().catch(()=>{})}catch(e){}
+  $('ui').style.display='none';S.classList.add('on');
+  main().catch(e=>{S.classList.remove('on');$('ui').style.display='';$('st').textContent='Erreur : '+e});
+};
+</script>
+</body>
+</html>
