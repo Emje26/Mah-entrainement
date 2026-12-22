@@ -43,9 +43,15 @@ ul{color:#9a9a9a;padding-left:20px;font-size:14px}ul b{color:#f2f2f2}
 
   <div class="lab">Tolérance</div>
   <div class="row c3" id="lv">
-    <button data-l="0">Rodage<small>8°</small></button>
-    <button data-l="1" aria-pressed="true">Dur<small>4°</small></button>
-    <button data-l="2">Statue<small>2°</small></button>
+    <button data-l="0">Dur<small>2°</small></button>
+    <button data-l="1" aria-pressed="true">Statue<small>1°</small></button>
+    <button data-l="2">Commando<small>0,5°</small></button>
+  </div>
+
+  <div class="lab">Sanction</div>
+  <div class="row c2" id="sa">
+    <button data-s="0" aria-pressed="true">Bloc à zéro</button>
+    <button data-s="1">Séance à zéro</button>
   </div>
 
   <div class="lab">Blocs de la séance</div>
@@ -59,7 +65,7 @@ ul{color:#9a9a9a;padding-left:20px;font-size:14px}ul b{color:#f2f2f2}
   <ul>
     <li><b>Son activé</b>, écouteurs conseillés. Coudes calés sur une table ou sur les genoux, le point à hauteur des yeux.</li>
     <li>3 secondes sans bouger et ça démarre tout seul. <b>Point blanc</b> : tu écoutes. <b>Point orange</b> : tu dis l'espagnol à voix haute, avant la voix.</li>
-    <li>Écran rouge : tu as bougé, le bloc recommence.</li>
+    <li>Écran rouge : tu as bougé. Le bloc recommence, ou toute la séance si tu as choisi « Séance à zéro ».</li>
   </ul>
 </div>
 
@@ -69,7 +75,7 @@ ul{color:#9a9a9a;padding-left:20px;font-size:14px}ul b{color:#f2f2f2}
 <script>
 const $=i=>document.getElementById(i),D=window.DATA,A=$('A');
 const FAST=location.search.includes('fast'),TS=FAST?0.01:1;
-const LV=[{ang:8,rate:60,px:22},{ang:4,rate:35,px:14},{ang:2,rate:20,px:8}];
+const LV=[{ang:2,rate:15,px:8},{ang:1,rate:9,px:5},{ang:.5,rate:5,px:3}];
 const G={mode:'idle',run:0,gen:0,deaths:0,best:0,t0:0,ctrl:'capteur',lvl:1,b0:0};
 const M={ok:FAST,g:[0,9.8,0],rate:0,last:0},TH={down:false,id:null,x:0,y:0,cx:0,cy:0};
 let ref=null,anc=null,tSet=0,settleRes=null,cur=null,wl=null;
@@ -77,10 +83,10 @@ let ref=null,anc=null,tSet=0,settleRes=null,cur=null,wl=null;
 function sv(k,v){try{if(v===undefined)return JSON.parse(localStorage.getItem('estatua-m-'+k));localStorage.setItem('estatua-m-'+k,JSON.stringify(v))}catch(e){return null}}
 function pick(box,fn){$(box).onclick=e=>{const b=e.target.closest('button');if(!b)return;for(const x of $(box).children)x.setAttribute('aria-pressed',x===b);fn(b.dataset);paint()}}
 function paint(){
-  $('hint').textContent=G.ctrl==='capteur'?'Tu tiens le téléphone devant toi. La moindre inclinaison ou secousse et c\'est perdu : ta tête et tes mains doivent rester figées.':'Téléphone posé ou tenu, pouce sur l\'écran pendant tout le bloc. Il glisse ou il se lève : perdu.';
+  $('hint').textContent=G.ctrl==='capteur'?'Tu tiens le téléphone devant toi. Un degré d\'inclinaison ou une micro-secousse et c\'est perdu : ta tête et tes mains doivent rester figées.':'Téléphone posé ou tenu, pouce sur l\'écran pendant tout le bloc. Il glisse ou il se lève : perdu.';
   $('what').textContent='Bloc '+(G.b0+1)+' : '+D.blocs[G.b0]+'. Bloc '+(G.b0+2)+' : '+D.blocs[G.b0+1]+'.';
 }
-pick('md',d=>G.ctrl=d.m);pick('lv',d=>G.lvl=+d.l);pick('bl',d=>G.b0=+d.b);
+pick('md',d=>G.ctrl=d.m);pick('lv',d=>G.lvl=+d.l);pick('sa',d=>G.hard=+d.s);pick('bl',d=>G.b0=+d.b);
 G.b0=[0,2,4,6].includes(sv('b0'))?sv('b0'):0;
 for(const x of $('bl').children)x.setAttribute('aria-pressed',+x.dataset.b===G.b0);paint();
 
@@ -100,8 +106,9 @@ function ang(a,b){const d=(a[0]*b[0]+a[1]*b[1]+a[2]*b[2])/(Math.hypot(...a)*Math
 function snap(){return G.ctrl==='capteur'?M.g.slice():[TH.cx,TH.cy]}
 function moved(from,strict){
   const L=LV[G.lvl];
-  if(G.ctrl==='capteur')return ang(M.g,from)>(strict?1.5:L.ang)||M.rate>(strict?15:L.rate);
-  return !TH.down||Math.hypot(TH.cx-from[0],TH.cy-from[1])>(strict?6:L.px);
+  const f=strict?.7:1;
+  if(G.ctrl==='capteur')return ang(M.g,from)>L.ang*f||M.rate>L.rate*f;
+  return !TH.down||Math.hypot(TH.cx-from[0],TH.cy-from[1])>L.px*f;
 }
 
 /* ---------- boucle ---------- */
@@ -155,9 +162,9 @@ async function main(){
       await settle();if(me!==G.run)return;
       try{await STEPS[k]();break}
       catch(e){if(e!=='x')throw e;if(me!==G.run)return;
-        S.classList.add('dead');col('#fff');show('Perdu','Tu as bougé','Le bloc recommence · chutes : '+G.deaths);
+        S.classList.add('dead');col('#fff');show('Perdu','Tu as bougé',(G.hard?'Toute la séance recommence':'Le bloc recommence')+' · chutes : '+G.deaths);
         try{navigator.vibrate&&navigator.vibrate(400)}catch(e){}
-        await raw(.5);await clip('perdu');await raw(.6);S.classList.remove('dead')}
+        await raw(.5);await clip('perdu');await raw(.6);S.classList.remove('dead');if(G.hard&&k>0){k=0;window.STEP=0}}
     }
     G.best=Math.max(G.best,(performance.now()-G.t0)/1000);window.STEP=k+1;
   }
