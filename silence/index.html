@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Silence · 1 h pour les boucles de pensées</title>
+<style>
+:root{color-scheme:dark}
+html,body{margin:0;height:100%;background:#03040a;color:#efe9dc;font:16px/1.5 -apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden}
+#card{position:fixed;z-index:10;top:12px;left:12px;width:min(390px,calc(100vw - 24px));background:rgba(3,4,10,.94);border:1px solid rgba(255,196,120,.45);border-radius:14px;padding:14px 16px}
+#card h1{font:600 26px/1.1 Georgia,serif;margin:0 0 6px}
+#card p{margin:0 0 8px;font-size:14px;color:#c9c6d4}
+#card b{color:#ffc478}
+button{font:600 16px/1 inherit;min-height:46px;padding:0 20px;border-radius:999px;border:0;background:#ffc478;color:#03040a;cursor:pointer;margin:4px 6px 0 0}
+button.g{background:#12141f;color:#efe9dc;border:1px solid rgba(255,196,120,.45)}
+#card.min p,#card.min #row{display:none}
+#hist{font-size:13px;color:#9a97a8}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/aframe@1.7.1/dist/aframe-master.min.js"></script>
+<script src="data.js"></script>
+<script>AFRAME.registerComponent('loop',{tick(t,dt){window.__u&&window.__u(Math.min(dt,100)/1000)}});</script>
+</head>
+<body>
+<div id="card">
+  <h1>Silence</h1>
+  <p>1 heure allongé, faite pour les boucles de pensées. Tu n'essaies pas de couper les pensées : tu apprends à les laisser tourner sans leur répondre, et le volume retombe tout seul. Une voix te guide, la boule respire avec toi, puis devient un point, trois fois.</p>
+  <p><b>Casque :</b> bouton VR en bas à droite, puis gâchette pour commencer. La boule se place automatiquement là où tu regardes, même allongé. Bouton de saisie : déplacer la scène. B ou Y : recentrer sur ton regard. A ou X : pause.</p>
+  <p><b>Phases du point</b> (trois fois dans la séance) : appuie sur la gâchette chaque fois que tu remarques une pensée ou une envie de la couper. Un appui, puis tu ne fais rien d'autre. Le total s'affiche à la fin.</p>
+  <p>Écouteurs ou son du casque conseillés.</p>
+  <div id="row"><button id="go">Commencer</button></div>
+  <p id="hist"></p>
+  <button id="fold" class="g">Replier</button>
+</div>
+<audio id="voice" src="audio/guide.mp3" preload="auto"></audio>
+<a-scene loop background="color:#03040a" renderer="antialias:true;colorManagement:true" vr-mode-ui="enabled:true" loading-screen="dotsColor:#ffc478;backgroundColor:#03040a">
+  <a-entity id="stage"></a-entity>
+  <a-entity id="cam" camera look-controls position="0 1.6 0"></a-entity>
+  <a-entity id="hr" laser-controls="hand:right;model:false" raycaster="far:0.1;lineOpacity:0"></a-entity>
+  <a-entity id="hl" laser-controls="hand:left;model:false" raycaster="far:0.1;lineOpacity:0"></a-entity>
+</a-scene>
+<script>
+{
+const $=s=>document.querySelector(s),scene=$('a-scene'),T=THREE,D=window.FOCUS_DATA,V=$('#voice');
+const DIST=3,Y=1.6;
+const C={souffle:new T.Color('#8fa8ff'),descente:new T.Color('#5b6cff'),point:new T.Color('#e8f6ff'),charge:new T.Color('#ffa63d'),charge2:new T.Color('#ffd27a'),eveil:new T.Color('#ffffff')};
+let stage,core,glow1,glow2,ring,rip,pts,ptsPos,sub,subC,subT,ctx=null,master=null,pad=null,noiseG=null;
+let S=null,cur={s:.2,g:1,c:new T.Color('#8fa8ff'),sp:.02},lastSeg=-1,lastLine=-1;
+
+/* ---------- textures ---------- */
+function radial(stops){const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d'),g=x.createRadialGradient(128,128,0,128,128,128);stops.forEach(([o,a])=>g.addColorStop(o,`rgba(255,255,255,${a})`));x.fillStyle=g;x.fillRect(0,0,256,256);const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;return t}
+function sprite(tex,size,op){const m=new T.SpriteMaterial({map:tex,transparent:true,opacity:op,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false});const s=new T.Sprite(m);s.scale.set(size,size,1);return s}
+function write(t){const x=subC.getContext('2d');x.clearRect(0,0,subC.width,subC.height);x.fillStyle='#ece6d8';x.font='italic 500 58px Georgia,serif';x.textAlign='center';x.textBaseline='middle';
+  const words=t.split(' '),lines=[];let l='';words.forEach(w=>{const k=l?l+' '+w:w;if(x.measureText(k).width>1500){lines.push(l);l=w}else l=k});lines.push(l);
+  lines.forEach((ln,i)=>x.fillText(ln,subC.width/2,subC.height/2+(i-(lines.length-1)/2)*70));subT.needsUpdate=true}
+
+/* ---------- son ---------- */
+function audio(){if(ctx){ctx.resume&&ctx.resume();return}try{ctx=new(window.AudioContext||window.webkitAudioContext)();master=ctx.createGain();master.gain.value=.55;master.connect(ctx.destination);
+  const n=ctx.createBuffer(1,ctx.sampleRate*4,ctx.sampleRate),d=n.getChannelData(0);let last=0;for(let i=0;i<d.length;i++){const w=Math.random()*2-1;last=(last+.02*w)/1.02;d[i]=last*3.2}
+  const src=ctx.createBufferSource();src.buffer=n;src.loop=true;const lp=ctx.createBiquadFilter();lp.type='lowpass';lp.frequency.value=380;noiseG=ctx.createGain();noiseG.gain.value=0;src.connect(lp);lp.connect(noiseG);noiseG.connect(master);src.start();
+  pad=ctx.createGain();pad.gain.value=0;pad.connect(master);[[110,0],[164.8,-.3],[220.2,.3]].forEach(([f,p])=>{const o=ctx.createOscillator();o.type='sine';o.frequency.value=f;const g=ctx.createGain();g.gain.value=.05;o.connect(g);
+    if(ctx.createStereoPanner){const sp=ctx.createStereoPanner();sp.pan.value=p;g.connect(sp);sp.connect(pad)}else g.connect(pad);o.start()})}catch(e){ctx=null}}
+function chime(f=528,v=.08,dur=2.5){if(!ctx)return;const t=ctx.currentTime;[f,f*1.5].forEach((fr,i)=>{const o=ctx.createOscillator(),g=ctx.createGain();o.type='sine';o.frequency.value=fr;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v/(i+1),t+.02);g.gain.exponentialRampToValueAtTime(.0001,t+dur);o.connect(g);g.connect(master);o.start(t);o.stop(t+dur+.1)})}
+
+/* ---------- déroulé ---------- */
+const ease=x=>.5-.5*Math.cos(Math.PI*Math.min(1,Math.max(0,x)));
+function segAt(t){let i=0;for(let k=0;k<D.seg.length;k++)if(t>=D.seg[k].t0)i=k;return i}
+function breath(sg,t){const st=sg.from||sg.t0;if(t<st)return ease((t-sg.t0)/(st-sg.t0))*.5;const cy=sg.in+sg.out,u=(t-st)%cy;return u<sg.in?ease(u/sg.in):1-ease((u-sg.in)/sg.out)}
+function target(t){const i=segAt(t),sg=D.seg[i],m=sg.mode;let s,g,sp,c=C[m];
+  if(m==='souffle'){const k=breath(sg,t);s=.2*(1+.7*k);g=.8+.5*k;sp=.015}
+  else if(m==='descente'){const k=breath(sg,t),p=Math.min(1,(t-sg.t0)/(sg.dur||176));s=.2*(1+.55*k)*(1-.25*p);g=(.7+.4*k)*(1-.3*p);sp=.008}
+  else if(m==='point'){const p=ease((t-sg.t0)/8);s=.2*(1-p)+.03*p;g=1-.55*p+.05*Math.sin(t*2.1);sp=.004}
+  else if(m==='charge'||m==='charge2'){const k=breath(sg,t),b=m==='charge2'?.3:.24;s=b*(1+.85*k);g=.9+.9*k;sp=m==='charge2'?.9:.45}
+  else{const p=(t-sg.t0)/120,cnt=D.wake.filter(x=>t>=x).length,last=D.wake.filter(x=>t>=x).pop()||0,pul=last?Math.exp(-(t-last)*1.5):0;s=.3+.06*cnt+.15*pul;g=1.2+.25*cnt+1.5*pul;sp=.3+.25*cnt}
+  return {s,g,c,sp,m,i}}
+function count(){if(!S||S.paused)return;const t=S.t;if(target(t).m!=='point')return;S.n++;rip.userData.t=0;chime(880,.035,.8)}
+
+function clock(){if(!S)return 0;if(S.aud&&!V.paused&&V.readyState>=2)return V.currentTime;return S.paused?S.t:(performance.now()-S.t0)/1000}
+function start(){audio();$('#card').classList.add('min');$('#fold').textContent='Aide';align();
+  S={t0:performance.now(),t:0,n:0,aud:false,paused:false,done:false};lastSeg=-1;lastLine=-1;
+  try{V.currentTime=0;const p=V.play();if(p&&p.then)p.then(()=>{S&&(S.aud=true)}).catch(()=>{S&&(S.aud=false)});else S.aud=true}catch(e){}
+  try{navigator.wakeLock&&navigator.wakeLock.request('screen').catch(()=>{})}catch(e){}chime(396,.07,3)}
+function pause(){if(!S||S.done)return;if(!S.paused){S.paused=true;S.t=clock();V.pause();if(ctx)ctx.suspend()}else{S.paused=false;S.t0=performance.now()-S.t*1000;if(S.aud){V.currentTime=S.t;V.play().catch(()=>{})}if(ctx)ctx.resume()}}
+function finish(){S.done=true;chime(528,.1,5);chime(792,.06,6);let h=[];try{h=JSON.parse(localStorage.getItem('silence-hist')||'[]')}catch(e){}
+  h.unshift({d:new Date().toLocaleDateString('fr-FR'),n:S.n});h=h.slice(0,10);try{localStorage.setItem('silence-hist',JSON.stringify(h))}catch(e){}
+  write(`Pensées remarquées sans y répondre : ${S.n}. Reviens doucement.`);sub.material.opacity=.95;showHist()}
+function showHist(){let h=[];try{h=JSON.parse(localStorage.getItem('silence-hist')||'[]')}catch(e){}$('#hist').textContent=h.length?'Dernières séances (pensées remarquées) : '+h.map(x=>x.d+' : '+x.n).join(' · '):''}
+
+/* ---------- recentrage plein regard (allongé compris) ---------- */
+const tv=new T.Vector3(),tq=new T.Quaternion(),off=new T.Vector3();
+function align(){if(!scene.is('vr-mode')){stage.position.set(0,0,0);stage.quaternion.identity();return}const c=$('#cam').object3D;c.getWorldPosition(tv);c.getWorldQuaternion(tq);
+  stage.quaternion.copy(tq);off.set(0,Y,0).applyQuaternion(tq);stage.position.copy(tv).sub(off)}
+
+/* ---------- boucle ---------- */
+window.__u=dt=>{if(!stage)return;const now=performance.now()/1000;
+  let tg;
+  if(S&&!S.done){if(!S.paused)S.t=clock();const t=S.t;if(t>=D.total-.2){finish()}tg=target(t);
+    if(tg.i!==lastSeg){if(lastSeg>=0)chime(tg.m==='point'?660:tg.m==='eveil'?792:440,.06,3);lastSeg=tg.i}
+    let li=-1;D.lines.forEach((l,k)=>{if(t>=l.t)li=k});const L=li>=0?D.lines[li]:null,on=L&&t<L.t+L.d+1.2;
+    if(li!==lastLine&&L){lastLine=li;write(L.x)}sub.material.opacity+=((on?.75:0)-sub.material.opacity)*Math.min(1,dt*3);
+    if(ctx){const tgtN=tg.m==='point'?.12:tg.m.startsWith('charge')?.35:tg.m==='eveil'?.15:.28,tgtP=tg.m==='point'?.25:tg.m.startsWith('charge')?.8+.4*(tg.s/.5):.55;
+      noiseG.gain.value+=(tgtN-noiseG.gain.value)*Math.min(1,dt);pad.gain.value+=(tgtP*(.7+tg.g*.2)-pad.gain.value)*Math.min(1,dt*2)}}
+  else{tg={s:.2+.03*Math.sin(now*1.2),g:.9,c:S&&S.done?C.eveil:C.souffle,sp:.01,m:'idle'}}
+  const k=Math.min(1,dt*4);cur.s+=(tg.s-cur.s)*k;cur.g+=(tg.g-cur.g)*k;cur.sp+=(tg.sp-cur.sp)*Math.min(1,dt*1.5);cur.c.lerp(tg.c,Math.min(1,dt*1.2));
+  core.scale.setScalar(cur.s);core.material.color.copy(cur.c);
+  glow1.scale.setScalar(cur.s*5);glow1.material.color.copy(cur.c);glow1.material.opacity=Math.min(1,.55*cur.g);
+  glow2.scale.setScalar(cur.s*14);glow2.material.color.copy(cur.c);glow2.material.opacity=Math.min(.6,.16*cur.g);
+  ring.scale.setScalar(cur.s*2.4);ring.rotation.z+=dt*.15;ring.material.color.copy(cur.c);ring.material.opacity=.25+.1*Math.sin(now*.8);
+  if(rip.userData.t<1.2){rip.userData.t+=dt;const u=rip.userData.t;rip.scale.setScalar(.1+u*1.4);rip.material.opacity=Math.max(0,.6*(1-u/1.2))}else rip.material.opacity=0;
+  /* particules : dérive lente, puis afflux vers toi pendant la recharge */
+  const a=ptsPos.array,dz=cur.sp*dt*6;for(let i=0;i<a.length;i+=3){a[i+2]+=dz;if(a[i+2]>2){a[i+2]-=16}}ptsPos.needsUpdate=true;pts.rotation.z+=dt*.01;
+  pts.material.color.copy(cur.c).lerp(new T.Color('#ffffff'),.4);pts.material.opacity=.35+.4*Math.min(1,cur.sp)};
+
+function init(){stage=$('#stage').object3D;const O=new T.Group();O.position.set(0,Y,-DIST);stage.add(O);
+  core=new T.Mesh(new T.SphereGeometry(1,48,32),new T.MeshBasicMaterial({color:0xffffff,toneMapped:false}));O.add(core);
+  const soft=radial([[0,1],[.18,.75],[.45,.18],[1,0]]),wide=radial([[0,.7],[.3,.2],[1,0]]);
+  glow1=sprite(soft,1,.5);O.add(glow1);glow2=sprite(wide,1,.15);O.add(glow2);
+  ring=new T.Mesh(new T.TorusGeometry(1,.006,8,128),new T.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.3,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false}));O.add(ring);
+  rip=new T.Mesh(new T.TorusGeometry(1,.01,8,96),new T.MeshBasicMaterial({color:0xe8f6ff,transparent:true,opacity:0,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false}));rip.userData.t=9;O.add(rip);
+  const N=900,g=new T.BufferGeometry(),p=new Float32Array(N*3);for(let i=0;i<N;i++){const r=1.2+Math.random()*7,th=Math.random()*Math.PI*2;p[i*3]=Math.cos(th)*r;p[i*3+1]=Math.sin(th)*r;p[i*3+2]=-14+Math.random()*16}
+  g.setAttribute('position',new T.BufferAttribute(p,3));ptsPos=g.attributes.position;
+  pts=new T.Points(g,new T.PointsMaterial({map:radial([[0,1],[.4,.4],[1,0]]),size:.06,transparent:true,opacity:.4,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false}));O.add(pts);
+  subC=document.createElement('canvas');subC.width=1600;subC.height=240;subT=new T.CanvasTexture(subC);subT.colorSpace=T.SRGBColorSpace;
+  sub=new T.Mesh(new T.PlaneGeometry(2.4,.36),new T.MeshBasicMaterial({map:subT,transparent:true,opacity:.8,depthWrite:false,toneMapped:false}));sub.position.set(0,-1.05,.4);O.add(sub);
+  write('Gâchette pour commencer');showHist();
+  $('#go').onclick=start;$('#fold').onclick=()=>{$('#card').classList.toggle('min');$('#fold').textContent=$('#card').classList.contains('min')?'Aide':'Replier'};
+  addEventListener('keydown',e=>{if(e.code==='Space'){e.preventDefault();(!S||S.done)?start():count()}if(e.code==='KeyP')pause()});
+  const H=[$('#hr'),$('#hl')],m0=new T.Matrix4(),s0=new T.Matrix4(),mt=new T.Matrix4(),sc=new T.Vector3();let gh=null;
+  H.forEach(h=>{h.addEventListener('triggerdown',()=>{(!S||S.done)?start():count()});['abuttondown','xbuttondown'].forEach(ev=>h.addEventListener(ev,pause));
+    h.addEventListener('gripdown',()=>{gh=h;h.object3D.updateMatrixWorld(true);stage.updateMatrixWorld(true);m0.copy(h.object3D.matrixWorld).invert();s0.copy(stage.matrixWorld)});
+    h.addEventListener('gripup',()=>{if(gh===h)gh=null});['bbuttondown','ybuttondown'].forEach(ev=>h.addEventListener(ev,()=>{gh=null;align()}))});
+  AFRAME.registerComponent('grabworld',{tick(){if(!gh)return;gh.object3D.updateMatrixWorld(true);mt.copy(gh.object3D.matrixWorld).multiply(m0).multiply(s0);mt.decompose(stage.position,stage.quaternion,sc)}});scene.setAttribute('grabworld','');
+  scene.addEventListener('enter-vr',()=>{audio();setTimeout(align,700)});scene.addEventListener('exit-vr',align);
+  window.__t={start,count,target,get S(){return S}}}
+if(scene.hasLoaded)init();else scene.addEventListener('loaded',init);
+}
+</script>
+</body>
+</html>
