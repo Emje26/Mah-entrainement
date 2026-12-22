@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sereno · 1 h d'espagnol à l'oreille, nuit calme et bruit brun</title>
+<script src="https://cdn.jsdelivr.net/npm/aframe@1.7.1/dist/aframe-master.min.js"></script>
+<script src="../estatua/data.js"></script>
+<style>
+html,body{margin:0;height:100%;background:#05060f;color:#e9ecff;font:17px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+#ui{position:fixed;inset:0;z-index:10;overflow:auto;background:linear-gradient(#05060f,#101a44);padding:30px 24px}
+#ui>div{max-width:600px;margin:0 auto}
+h1{font-size:36px;margin:0 0 4px;font-weight:600;letter-spacing:-.5px}
+p{color:#a9b2dd;margin:8px 0}
+.lab{font-size:12px;letter-spacing:1.5px;text-transform:uppercase;color:#8d97c9;margin:24px 0 8px}
+.row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+button{font:inherit;color:inherit;background:none;border:1px solid #3a4580;border-radius:14px;padding:14px 10px;cursor:pointer}
+button[aria-pressed=true]{background:#e9ecff;color:#0b1030;border-color:#e9ecff}
+.go{width:100%;margin-top:14px;padding:20px;font-size:19px;font-weight:700;background:#e9ecff;color:#0b1030;border-color:#e9ecff}
+#st{min-height:24px;color:#ffcf7a}
+ul{color:#a9b2dd;padding-left:20px;font-size:15px}ul b{color:#e9ecff}
+#raz{border:0;color:#8d97c9;text-decoration:underline;padding:6px 0}
+</style>
+</head>
+<body>
+<div id="ui"><div>
+  <h1>Sereno</h1>
+  <p>Une heure d'espagnol à l'oreille, sous un ciel de nuit, dans le bruit brun. Rien à réussir, rien à perdre : tu écoutes, tu répètes.</p>
+  <div class="lab">Bruit brun</div>
+  <div class="row" id="nz">
+    <button data-v="0.05">Léger</button><button data-v="0.1" aria-pressed="true">Moyen</button><button data-v="0.18">Enveloppant</button>
+  </div>
+  <div class="lab">Texte devant toi</div>
+  <div class="row" id="tx" style="grid-template-columns:repeat(2,1fr)">
+    <button data-t="1" aria-pressed="true">Affiché, discret</button><button data-t="0">Audio seul</button>
+  </div>
+  <p id="resume"></p>
+  <button class="go" id="vr">Entrer en VR</button>
+  <p id="st"></p>
+  <button id="raz" hidden>Repartir du début</button>
+  <ul>
+    <li><b>Assis ou allongé.</b> La scène se place devant ton regard au départ. Gâchette : la replacer devant toi.</li>
+    <li>8 blocs de 5 formules de khôlle. La voix donne le français, puis l'espagnol trois fois. Ensuite elle redonne le français seul : tu dis l'espagnol pendant le silence, puis elle confirme.</li>
+    <li>Les anciennes reviennent à chaque bloc, rappel des 40 à la fin. Environ 58 minutes. Si tu sors, tu reprends au bloc où tu étais.</li>
+  </ul>
+</div></div>
+
+<a-scene game renderer="antialias:true" xr-mode-ui="enabled:false" webxr="optionalFeatures:local-floor" loading-screen="dotsColor:#e9ecff;backgroundColor:#05060f">
+  <a-entity camera look-controls position="0 1.6 0"></a-entity>
+</a-scene>
+
+<script>
+const $=i=>document.getElementById(i),T=AFRAME.THREE,D=window.DATA;
+const FAST=location.search.includes('fast'),TS=FAST?0.01:1;
+const G={on:false,run:0,gen:0,vol:.1,txt:1};
+let scene,env,panel,cv,cx,tex,moon,stars,flies,actx,buf,src,noise,t00=0;
+const P=new T.Vector3(),Q=new T.Quaternion(),S3=new T.Vector3(),F=new T.Vector3();
+function sv(k,v){try{if(v===undefined)return JSON.parse(localStorage.getItem('sereno-'+k));localStorage.setItem('sereno-'+k,JSON.stringify(v))}catch(e){return null}}
+
+function grad(w,h,fn){const c=document.createElement('canvas');c.width=w;c.height=h;fn(c.getContext('2d'),w,h);const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;return t}
+AFRAME.registerComponent('game',{
+  init(){
+    scene=this.el;env=new T.Group();scene.object3D.add(env);
+    const sky=new T.Mesh(new T.SphereGeometry(60,32,20),new T.MeshBasicMaterial({side:T.BackSide,depthWrite:false,map:grad(8,256,(c,w,h)=>{
+      const g=c.createLinearGradient(0,0,0,h);g.addColorStop(0,'#03040c');g.addColorStop(.45,'#080d26');g.addColorStop(.62,'#16205a');g.addColorStop(.75,'#0a0f2c');g.addColorStop(1,'#03040c');c.fillStyle=g;c.fillRect(0,0,w,h)})}));
+    env.add(sky);
+    const n=900,pos=new Float32Array(n*3);for(let i=0;i<n;i++){const u=Math.random()*2-1,a=Math.random()*6.283,r=Math.sqrt(1-u*u);pos.set([50*r*Math.cos(a),50*Math.abs(u)*.95+1,50*r*Math.sin(a)],i*3)}
+    const sg=new T.BufferGeometry();sg.setAttribute('position',new T.BufferAttribute(pos,3));
+    stars=new T.Points(sg,new T.PointsMaterial({color:0xcfd8ff,size:.28,transparent:true,opacity:.85,depthWrite:false}));env.add(stars);
+    moon=new T.Sprite(new T.SpriteMaterial({transparent:true,depthWrite:false,blending:T.AdditiveBlending,map:grad(256,256,(c,w)=>{
+      const g=c.createRadialGradient(w/2,w/2,0,w/2,w/2,w/2);g.addColorStop(0,'rgba(255,244,214,1)');g.addColorStop(.12,'rgba(255,236,190,.9)');g.addColorStop(.3,'rgba(160,170,255,.28)');g.addColorStop(1,'rgba(90,110,255,0)');c.fillStyle=g;c.fillRect(0,0,w,w)})}));
+    moon.position.set(0,9,-30);moon.scale.setScalar(16);env.add(moon);
+    const m=60,fp=new Float32Array(m*3);G.fl=[];for(let i=0;i<m;i++)G.fl.push({a:Math.random()*6.283,r:3+Math.random()*6,y:-.8+Math.random()*2.6,s:.02+Math.random()*.05,p:Math.random()*6.283});
+    const fg=new T.BufferGeometry();fg.setAttribute('position',new T.BufferAttribute(fp,3));
+    flies=new T.Points(fg,new T.PointsMaterial({color:0xffd99a,size:.045,transparent:true,opacity:.8,depthWrite:false,blending:T.AdditiveBlending}));env.add(flies);
+    cv=document.createElement('canvas');cv.width=1024;cv.height=320;cx=cv.getContext('2d');tex=new T.CanvasTexture(cv);tex.colorSpace=T.SRGBColorSpace;
+    panel=new T.Mesh(new T.PlaneGeometry(1.6,.5),new T.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false}));panel.position.set(0,-.1,-2.4);env.add(panel);
+    env.visible=false;
+  },
+  tick(t){
+    if(!G.on)return;const s=t/1000;
+    const b=(Math.sin(s*Math.PI/5)+1)/2;moon.scale.setScalar(15.5+b*1.6);moon.material.opacity=.82+b*.18;
+    stars.material.opacity=.7+.15*Math.sin(s*.7);stars.rotation.y=s*.0025;
+    const a=flies.geometry.attributes.position;G.fl.forEach((f,i)=>{const an=f.a+s*f.s;a.setXYZ(i,Math.cos(an)*f.r,f.y+.25*Math.sin(s*.4+f.p),Math.sin(an)*f.r)});a.needsUpdate=true;
+  }
+});
+function place(){const r=scene.renderer,c=r.xr.isPresenting?r.xr.getCamera():scene.camera;c.matrixWorld.decompose(P,Q,S3);env.position.copy(P);env.quaternion.copy(Q)}
+function show(top,big,foot){
+  cx.clearRect(0,0,1024,320);if(!G.txt){tex.needsUpdate=true;return}
+  cx.textAlign='center';cx.textBaseline='middle';
+  if(top){cx.font='34px system-ui,sans-serif';cx.fillStyle='rgba(169,178,221,.85)';cx.fillText(top,512,80,1000)}
+  if(big){let s=62;cx.font='600 '+s+'px system-ui,sans-serif';while(cx.measureText(big).width>990&&s>30){s-=2;cx.font='600 '+s+'px system-ui,sans-serif'}cx.fillStyle='rgba(240,243,255,.95)';cx.fillText(big,512,170)}
+  if(foot){cx.font='22px system-ui,sans-serif';cx.fillStyle='rgba(141,151,201,.6)';cx.fillText(foot,512,280)}
+  tex.needsUpdate=true;
+}
+
+/* ---------- son ---------- */
+async function audio(){
+  if(buf||FAST)return;
+  actx=new (window.AudioContext||window.webkitAudioContext)();actx.resume();
+  const n=actx.sampleRate*20,nb=actx.createBuffer(2,n,actx.sampleRate);
+  for(let ch=0;ch<2;ch++){const d=nb.getChannelData(ch);let l=0;for(let i=0;i<n;i++){l=(l+.02*(Math.random()*2-1))/1.02;d[i]=l*3.5}
+    for(let i=0;i<4000;i++){const k=i/4000;d[i]=d[i]*k+d[n-4000+i]*(1-k)}}
+  const ns=actx.createBufferSource();ns.buffer=nb;ns.loop=true;ns.loopEnd=(n-4000)/actx.sampleRate;
+  noise=actx.createGain();noise.gain.value=0;ns.connect(noise).connect(actx.destination);ns.start();
+  const r=await fetch('../estatua/voz.mp3');if(!r.ok)throw new Error('fichier son introuvable');
+  buf=await actx.decodeAudioData(await r.arrayBuffer());
+}
+function stop(){try{src&&src.stop()}catch(e){}src=null}
+function wait(s){const g=G.gen;return new Promise((r,j)=>setTimeout(()=>g===G.gen?r():j('x'),s*1000*TS))}
+function play(k){const c=D.clips[k];if(!FAST&&buf){stop();const s=actx.createBufferSource(),g=actx.createGain();g.gain.value=.8;s.buffer=buf;s.connect(g).connect(actx.destination);s.start(0,c[0],c[1]);src=s}return c[1]}
+const say=k=>wait(play(k)+.2);
+
+/* ---------- leçon ---------- */
+const shuf=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const seen={};let clock=0;
+async function encode(i,foot){const it=D.items[i];show(it.fr,it.es,foot);
+  await say('f'+i);await wait(.5);await say('e'+i);await wait(1);await say('e'+i);await wait(1);await say('e'+i);await wait(5)}
+async function recall(i,foot){const it=D.items[i];show(it.fr,'',foot);
+  await say('f'+i);await wait(7);show(it.fr,it.es,foot);await say('e'+i);await wait(1.5);seen[i]=++clock}
+function olds(b){const prev=[],rest=[];D.items.forEach((it,i)=>{if(it.b===b-1)prev.push(i);else if(it.b<b-1)rest.push(i)});
+  rest.sort((x,y)=>(seen[x]||0)-(seen[y]||0));return shuf(prev.concat(rest.slice(0,5)))}
+async function bloc(b){
+  const ids=D.items.map((it,i)=>it.b===b?i:-1).filter(i=>i>=0),head='Bloc '+(b+1)+' sur 8 · '+D.blocs[b]+' · ';
+  show('','Bloc '+(b+1),D.blocs[b]);await wait(2);await say('b'+b);
+  await say('nouveau');for(const i of ids)await encode(i,head+'écoute');
+  await say('rappel');for(const i of shuf(ids))await recall(i,head+'à toi');
+  for(const i of shuf(ids))await recall(i,head+'à toi');
+  if(b>0){await say('anciennes');for(const i of olds(b))await recall(i,head+'les anciennes')}
+  await say('rappel');for(const i of shuf(ids))await recall(i,head+'à toi');
+  for(const i of shuf(ids))await recall(i,head+'à toi');
+}
+async function finale(h){const all=D.items.map((_,i)=>i).filter(i=>(i%2)===h);
+  show('','Rappel final','');await say('final');for(const i of shuf(all))await recall(i,'Rappel final '+(h+1)+' sur 2')}
+const STEPS=[0,1,2,3,4,5,6,7].map(b=>()=>bloc(b)).concat([()=>finale(0),()=>finale(1)]);
+
+async function main(){
+  const me=++G.run;let k=sv('k')||0;if(k>=STEPS.length)k=0;
+  await new Promise(r=>setTimeout(r,FAST?50:1500));place();env.visible=true;G.on=true;
+  if(noise)noise.gain.linearRampToValueAtTime(G.vol,actx.currentTime+6);
+  show('','Installe-toi','Respire. La leçon commence dans un instant.');
+  try{
+    await wait(8);
+    for(;k<STEPS.length;k++){await STEPS[k]();sv('k',k+1);window.STEP=k+1}
+  }catch(e){if(e!=='x')throw e;return}
+  if(me!==G.run)return;sv('k',0);show('','Terminé','Reste là aussi longtemps que tu veux.');play('fin');window.DONE=true;
+}
+
+/* ---------- accueil ---------- */
+const pk=(box,fn)=>$(box).onclick=e=>{const b=e.target.closest('button');if(!b)return;for(const x of $(box).children)x.setAttribute('aria-pressed',x===b);fn(b.dataset)};
+pk('nz',d=>{G.vol=+d.v;if(noise&&G.on)noise.gain.value=G.vol});pk('tx',d=>G.txt=+d.t);
+function info(){const k=sv('k')||0;$('resume').textContent=k>0&&k<STEPS.length?'Reprise à l\'étape '+(k+1)+' sur 10.':'';$('raz').hidden=!(k>0)}
+$('raz').onclick=()=>{sv('k',0);info()};info();
+let started=false;
+$('vr').onclick=async()=>{
+  $('st').textContent='Chargement de la voix…';
+  try{await audio()}catch(e){$('st').textContent='Voix non chargée : '+(e&&e.message||e);return}
+  $('st').textContent='';const sc=document.querySelector('a-scene');
+  try{let ok=false;try{ok=await navigator.xr.isSessionSupported('immersive-vr')}catch(e){}
+    if(ok)await sc.enterVR();else if(!FAST)$('st').textContent='Pas de casque détecté : aperçu sur écran.';
+  }catch(e){$('st').textContent='Entrée dans le casque impossible : '+e.message;return}
+  $('ui').style.display='none';
+  const xs=sc.renderer.xr.getSession&&sc.renderer.xr.getSession();if(xs)xs.addEventListener('selectstart',place);
+  if(!started){started=true;main().catch(e=>{$('ui').style.display='';$('st').textContent='Erreur : '+e})}
+};
+document.querySelector('a-scene').addEventListener('exit-vr',()=>{if(started&&!window.DONE){G.run++;G.gen++;stop();G.on=false;started=false;env.visible=false;if(noise)noise.gain.value=0;$('ui').style.display='';info();
+  $('st').textContent='Séance interrompue. Tu reprendras au dernier bloc terminé.'}});
+</script>
+</body>
+</html>
