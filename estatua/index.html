@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>La Estatua · espagnol, tête immobile, 1 h</title>
+<script src="https://cdn.jsdelivr.net/npm/aframe@1.7.1/dist/aframe-master.min.js"></script>
+<script src="data.js"></script>
+<style>
+html,body{margin:0;height:100%;background:#000;color:#f2f2f2;font:17px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+#ui{position:fixed;inset:0;z-index:10;overflow:auto;background:#000;padding:28px 24px}
+#ui>div{max-width:620px;margin:0 auto}
+h1{font-size:34px;margin:0 0 4px;letter-spacing:-.5px}
+p{color:#9a9a9a;margin:6px 0}
+.lab{font-size:12px;letter-spacing:1.5px;text-transform:uppercase;color:#8a8a8a;margin:22px 0 8px}
+.row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+button{font:inherit;color:inherit;background:none;border:1px solid #333;border-radius:12px;padding:14px 10px;cursor:pointer}
+button[aria-pressed=true]{background:#f2f2f2;color:#000;border-color:#f2f2f2}
+button small{display:block;opacity:.65;font-size:12px}
+.go{width:100%;margin-top:12px;padding:20px;font-size:19px;font-weight:700;background:#f2f2f2;color:#000;border-color:#f2f2f2}
+.go.alt{background:none;color:#f2f2f2;border-color:#555}
+#st{min-height:24px;color:#ffb020}
+ul{color:#9a9a9a;padding-left:20px;font-size:15px}
+ul b{color:#f2f2f2}
+#raz{background:none;border:0;color:#8a8a8a;text-decoration:underline;padding:6px 0;margin-top:8px}
+</style>
+</head>
+<body>
+<div id="ui"><div>
+  <h1>La Estatua</h1>
+  <p>Espagnol de khôlle, 40 formules, 1 heure. Ta tête ne bouge pas. Si elle bouge, le bloc repart à zéro.</p>
+
+  <div class="lab">Tolérance de la tête</div>
+  <div class="row" id="lv">
+    <button data-p="0.06" data-a="8">Rodage<small>6 cm · 8°</small></button>
+    <button data-p="0.03" data-a="4" aria-pressed="true">Dur<small>3 cm · 4°</small></button>
+    <button data-p="0.015" data-a="2.5">Statue<small>1,5 cm · 2,5°</small></button>
+  </div>
+
+  <div class="lab">Lancer</div>
+  <p id="resume"></p>
+  <button class="go" id="vr">Entrer en VR (fond noir)</button>
+  <button class="go alt" id="ar">Entrer en réalité augmentée (ta pièce visible)</button>
+  <p id="st"></p>
+  <button id="raz" hidden>Repartir du bloc 1</button>
+
+  <ul>
+    <li><b>Assis, dos calé.</b> Une fois dans le casque, ne bouge plus : au bout de 3 secondes d'immobilité, ça démarre tout seul. Aucune manette.</li>
+    <li><b>Point blanc</b> : tu écoutes et tu lis. <b>Point orange</b> : tu dis l'espagnol à voix haute, avant la voix.</li>
+    <li><b>Tu bouges la tête</b> : écran rouge, le bloc en cours recommence. Tu peux parler, cligner, respirer.</li>
+    <li>8 blocs de 5 formules, les anciennes reviennent à chaque bloc, rappel final des 40. La progression est gardée bloc par bloc.</li>
+  </ul>
+</div></div>
+
+<a-scene game renderer="antialias:true;alpha:true" xr-mode-ui="enabled:false" webxr="optionalFeatures:local-floor" loading-screen="dotsColor:#fff;backgroundColor:#000">
+  <a-entity camera look-controls="enabled:true" position="0 1.6 0"></a-entity>
+</a-scene>
+
+<script>
+const $=i=>document.getElementById(i),T=AFRAME.THREE,D=window.DATA;
+const FAST=location.search.includes('fast'),TS=FAST?0.01:1;
+const G={mode:'idle',run:0,gen:0,deaths:0,best:0,t0:0,POS:0.03,ANG:4,src:null};
+let scene,content,dot,plane,cv,cx,tex,flash,actx,buf;
+const P=new T.Vector3(),Q=new T.Quaternion(),S3=new T.Vector3(),rP=new T.Vector3(),rQ=new T.Quaternion(),aP=new T.Vector3(),aQ=new T.Quaternion(),F=new T.Vector3();
+let tSet=0,settleRes=null;
+
+function sv(k,v){try{if(v===undefined)return JSON.parse(localStorage.getItem('estatua-'+k));localStorage.setItem('estatua-'+k,JSON.stringify(v))}catch(e){return null}}
+
+/* ---------- scène ---------- */
+AFRAME.registerComponent('game',{
+  init(){
+    scene=this.el;content=new T.Group();scene.object3D.add(content);
+    dot=new T.Mesh(new T.SphereGeometry(.006,16,12),new T.MeshBasicMaterial({color:0xffffff}));content.add(dot);
+    cv=document.createElement('canvas');cv.width=1024;cv.height=256;cx=cv.getContext('2d');
+    tex=new T.CanvasTexture(cv);tex.colorSpace=T.SRGBColorSpace;
+    plane=new T.Mesh(new T.PlaneGeometry(.7,.175),new T.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false}));
+    plane.position.z=-.002;content.add(plane);
+    flash=new T.Mesh(new T.SphereGeometry(3,16,12),new T.MeshBasicMaterial({color:0xff2a1a,side:T.BackSide,transparent:true,opacity:.85,depthTest:false}));
+    flash.visible=false;flash.renderOrder=-1;scene.object3D.add(flash);
+    content.visible=false;
+  },
+  tick(){
+    if(G.mode==='idle')return;
+    const r=scene.renderer,c=r.xr.isPresenting?r.xr.getCamera():scene.camera;
+    c.matrixWorld.decompose(P,Q,S3);if(window.FAKE)P.add(window.FAKE);
+    const now=performance.now();
+    if(G.mode==='settle'||G.mode==='free'){
+      F.set(0,0,-1.4).applyQuaternion(Q);content.position.copy(P).add(F);content.quaternion.copy(Q);flash.position.copy(P);
+    }
+    if(G.mode==='settle'){
+      if(P.distanceTo(rP)>.012||Q.angleTo(rQ)>.03){rP.copy(P);rQ.copy(Q);tSet=now}
+      const k=Math.min(1,(now-tSet)/(3000*TS));dot.scale.setScalar(4-3*k);
+      if(k>=1){aP.copy(P);aQ.copy(Q);dot.scale.setScalar(1);G.mode='armed';G.t0=now;const f=settleRes;settleRes=null;f&&f()}
+    }else if(G.mode==='armed'){
+      if(P.distanceTo(aP)>G.POS||Q.angleTo(aQ)>G.ANG*Math.PI/180)die();
+    }
+  }
+});
+
+function show(top,big,foot){
+  cx.clearRect(0,0,1024,256);cx.textAlign='center';cx.textBaseline='middle';
+  if(top){cx.font='36px system-ui,sans-serif';cx.fillStyle='#a8a8a8';cx.fillText(top,512,66,1000)}
+  if(big){let s=60;cx.font='700 '+s+'px system-ui,sans-serif';while(cx.measureText(big).width>990&&s>30){s-=2;cx.font='700 '+s+'px system-ui,sans-serif'}cx.fillStyle='#fff';cx.fillText(big,512,190)}
+  if(foot){cx.font='21px system-ui,sans-serif';cx.fillStyle='#666';cx.fillText(foot,512,243)}
+  tex.needsUpdate=true;
+}
+const col=h=>dot.material.color.setHex(h);
+
+/* ---------- son ---------- */
+async function audio(){
+  if(actx)return;actx=new (window.AudioContext||window.webkitAudioContext)();await actx.resume();
+  const a=await (await fetch('voz.mp3')).arrayBuffer();buf=await actx.decodeAudioData(a);
+}
+function stopSrc(){try{G.src&&G.src.stop()}catch(e){}G.src=null}
+function wait(s){const g=G.gen;return new Promise((r,j)=>setTimeout(()=>g===G.gen?r():j('x'),s*1000*TS))}
+const raw=s=>new Promise(r=>setTimeout(r,s*1000*TS));
+function play(k){const c=D.clips[k];if(!FAST&&buf){stopSrc();const s=actx.createBufferSource();s.buffer=buf;s.connect(actx.destination);s.start(0,c[0],c[1]);G.src=s}return c[1]}
+const say=k=>wait(play(k)+.15);
+function tone(f,d,type,v){if(FAST||!actx)return;const o=actx.createOscillator(),g=actx.createGain(),t=actx.currentTime;o.type=type||'sine';o.frequency.value=f;
+  g.gain.setValueAtTime(v||.15,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(actx.destination);o.start(t);o.stop(t+d+.05)}
+
+/* ---------- moteur ---------- */
+function die(){
+  G.best=Math.max(G.best,(performance.now()-G.t0)/1000);G.mode='free';G.gen++;G.deaths++;stopSrc();
+}
+function settle(){
+  return new Promise(r=>{col(0xffffff);show('Ne bouge plus','','Départ après 3 secondes d\'immobilité');tSet=performance.now();rP.set(9,9,9);settleRes=r;G.mode='settle'});
+}
+const shuf=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const seen={};let clock=0;
+
+async function encode(i,foot){
+  const it=D.items[i];col(0xffffff);show(it.fr,it.es,foot);
+  await say('f'+i);await wait(.3);await say('e'+i);await wait(.8);await say('e'+i);await wait(.8);await say('e'+i);
+  col(0xffa51f);tone(880,.06);await wait(5);
+}
+async function recall(i,foot){
+  const it=D.items[i];col(0xffffff);show(it.fr,'',foot);
+  await say('f'+i);col(0xffa51f);tone(880,.06);await wait(7);
+  col(0xffffff);show(it.fr,it.es,foot);await say('e'+i);await wait(1.3);seen[i]=++clock;
+}
+function olds(b){
+  const prev=[],rest=[];D.items.forEach((it,i)=>{if(it.b===b-1)prev.push(i);else if(it.b<b-1)rest.push(i)});
+  rest.sort((x,y)=>(seen[x]||0)-(seen[y]||0));return shuf(prev.concat(rest.slice(0,5)));
+}
+async function bloc(b){
+  const ids=D.items.map((it,i)=>it.b===b?i:-1).filter(i=>i>=0),head='Bloc '+(b+1)+'/8 · '+D.blocs[b]+' · ';
+  show('','Bloc '+(b+1),D.blocs[b]);await say('b'+b);
+  await say('nouveau');for(const i of ids)await encode(i,head+'nouveau');
+  await say('rappel');for(const i of shuf(ids))await recall(i,head+'rappel 1/4');
+  for(const i of shuf(ids))await recall(i,head+'rappel 2/4');
+  if(b>0){await say('anciennes');for(const i of olds(b))await recall(i,head+'anciennes')}
+  await say('rappel');for(const i of shuf(ids))await recall(i,head+'rappel 3/4');
+  for(const i of shuf(ids))await recall(i,head+'rappel 4/4');
+}
+async function finale(h){
+  const all=D.items.map((_,i)=>i).filter(i=>(i%2)===h);
+  show('','Rappel final '+(h+1)+'/2','');await say('final');
+  for(const i of shuf(all))await recall(i,'Rappel final '+(h+1)+'/2');
+}
+const STEPS=[0,1,2,3,4,5,6,7].map(b=>()=>bloc(b)).concat([()=>finale(0),()=>finale(1)]);
+
+async function main(){
+  const me=++G.run;let k=sv('k')||0;if(k>=STEPS.length)k=0;
+  content.visible=true;G.mode='free';col(0xffffff);show('Fixe le point','','Écoute la consigne');
+  G.gen++;try{await raw(1);play('intro');await raw(D.clips.intro[1]+.5)}catch(e){}
+  for(;k<STEPS.length;k++){
+    for(;;){
+      await settle();
+      try{await STEPS[k]();break}
+      catch(e){
+        if(e!=='x')throw e;if(me!==G.run)return;
+        flash.visible=true;col(0xff2a1a);show('Perdu','Tu as bougé','Le bloc recommence · chutes : '+G.deaths);tone(80,.6,'sawtooth',.4);
+        await raw(.7);play('perdu');await raw(3.2);flash.visible=false;
+      }
+    }
+    G.best=Math.max(G.best,(performance.now()-G.t0)/1000);sv('k',k+1);window.STEP=k+1;
+  }
+  G.mode='free';col(0x39d98a);sv('k',0);
+  const m=Math.floor(G.best/60),s=Math.floor(G.best%60);
+  show('Terminé','Chutes : '+G.deaths,'Plus longue tenue : '+m+' min '+String(s).padStart(2,'0')+' s');play('fin');
+  window.DONE=true;
+}
+
+/* ---------- accueil ---------- */
+$('lv').onclick=e=>{const b=e.target.closest('button');if(!b)return;for(const x of $('lv').children)x.setAttribute('aria-pressed',x===b);G.POS=+b.dataset.p;G.ANG=+b.dataset.a};
+function info(){const k=sv('k')||0;$('resume').textContent=k>0&&k<STEPS.length?'Reprise à l\'étape '+(k+1)+' sur 10 (8 blocs, puis 2 rappels finaux).':'';$('raz').hidden=!(k>0)}
+$('raz').onclick=()=>{sv('k',0);info()};info();
+let started=false;
+async function enter(kind){
+  $('st').textContent='Chargement de la voix…';
+  try{await audio()}catch(e){$('st').textContent='Voix non chargée : '+e.message;return}
+  $('st').textContent='';const sc=document.querySelector('a-scene');
+  try{
+    let ok=false;try{ok=await navigator.xr.isSessionSupported(kind==='ar'?'immersive-ar':'immersive-vr')}catch(e){}
+    if(!ok){$('st').textContent='Ce navigateur ne propose pas ce mode. Ouvre la page dans le navigateur du casque.';if(!FAST)return}
+    else if(kind==='ar')await sc.enterAR();else await sc.enterVR();
+  }catch(e){$('st').textContent='Entrée dans le casque impossible : '+e.message;return}
+  $('ui').hidden=true;$('ui').style.display='none';
+  if(!started){started=true;main().catch(e=>{$('ui').style.display='';$('st').textContent='Erreur : '+e})}
+}
+$('vr').onclick=()=>enter('vr');$('ar').onclick=()=>enter('ar');
+document.querySelector('a-scene').addEventListener('exit-vr',()=>{if(started&&!window.DONE){G.run++;G.gen++;stopSrc();G.mode='idle';started=false;content.visible=false;flash.visible=false;$('ui').style.display='';$('ui').hidden=false;info();
+  $('st').textContent='Séance interrompue. La progression est gardée au dernier bloc terminé.'}});
+</script>
+</body>
+</html>
