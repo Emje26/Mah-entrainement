@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>El Toro · boxe et espagnol en réalité augmentée</title>
+<script src="https://cdn.jsdelivr.net/npm/aframe@1.7.1/dist/aframe-master.min.js"></script>
+<style>
+html,body{margin:0;height:100%;background:#07080f;color:#f1ece4;font:17px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
+#ui{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;background:radial-gradient(120% 90% at 50% 0%,#2a0f12,#07080f 70%);overflow:auto}
+#ui h1{margin:0;font-size:44px;letter-spacing:.02em}
+#ui p{margin:0;max-width:560px;color:#c9c0b4}
+#ui ul{margin:0;padding:0;list-style:none;max-width:520px;width:100%}
+#ui li{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px solid #2c2226}
+#ui li b{color:#ffc478}
+.row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.chip{border:1px solid #4a3a3e;background:transparent;color:inherit;border-radius:999px;padding:10px 18px;font:inherit;cursor:pointer;min-height:44px}
+.chip[aria-pressed=true]{background:#ffc478;border-color:#ffc478;color:#1a0f10}
+#go{border:0;border-radius:18px;background:#e8412a;color:#fff;font:700 22px system-ui,sans-serif;padding:18px 34px;cursor:pointer;min-height:64px}
+#st{color:#9a8f86;font-size:14px;min-height:20px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div id="ui">
+  <h1>El Toro</h1>
+  <p id="intro">Trois rounds de boxe dans ta pièce. Une question arrive en français, trois cibles apparaissent avec des mots espagnols : frappe la bonne, le plus vite possible. Après une bonne réponse, rafale sur la cible centrale. Quand El Toro attaque, bouge la tête pour un direct, baisse-toi pour un crochet.</p>
+  <ul id="sum" hidden></ul>
+  <div class="row" id="len"></div>
+  <button id="go">Entrer dans le ring</button>
+  <div id="st">Manettes en main, deux mètres de libre autour de toi.</div>
+</div>
+
+<a-scene game loop renderer="antialias:true;alpha:true" xr-mode-ui="enabled:false" webxr="optionalFeatures:local-floor" loading-screen="dotsColor:#e8412a;backgroundColor:#07080f">
+  <a-entity id="cam" camera look-controls position="0 1.6 0"></a-entity>
+  <a-entity id="gl" class="glove" laser-controls="hand:left;model:false" raycaster="objects:.none;showLine:false"><a-sphere radius="0.065" position="0 0 -0.02" material="color:#e8412a;roughness:.5"></a-sphere></a-entity>
+  <a-entity id="gr" class="glove" laser-controls="hand:right;model:false" raycaster="objects:.none;showLine:false"><a-sphere radius="0.065" position="0 0 -0.02" material="color:#e8412a;roughness:.5"></a-sphere></a-entity>
+  <a-entity light="type:ambient;intensity:1.1"></a-entity>
+  <a-entity light="type:directional;intensity:1.4" position="1 3 2"></a-entity>
+</a-scene>
+
+<script>
+const $=i=>document.getElementById(i);
+const Q=[[["faire","hacer","haber","tener"],["vouloir","querer","poder","quedar"],["donner","dar","decir","haber"],["dire","decir","dar","hacer"],["voir","ver","ir","venir"],["aller","ir","ver","oír"],["entendre","oír","entender","ir"],["savoir","saber","haber","ser"],["pouvoir","poder","querer","poner"],["avoir (posséder)","tener","haber","venir"],["avoir (auxiliaire)","haber","tener","hacer"],["venir","venir","ver","vivir"],["mettre","poner","poder","pedir"],["sortir","salir","saber","subir"],["demander","pedir","poder","perder"],["penser","pensar","pedir","poner"],["dormir","dormir","dar","decir"],["apporter","traer","tener","tomar"]],
+[["je sais","sé","soy","sabo"],["je suis","soy","sé","voy"],["je donne","doy","digo","dago"],["je dis","digo","doy","deco"],["je vais","voy","hoy","veo"],["je vois","veo","voy","vo"],["je fais","hago","hace","haco"],["je viens","vengo","veo","veno"],["je peux","puedo","podo","podemos"],["je veux","quiero","quiere","quero"],["j'ai","tengo","tiene","teno"],["j'entends","oigo","oyo","oye"],["nous allons","vamos","vemos","venimos"],["nous voyons","vemos","vamos","venimos"],["nous venons","venimos","vemos","venemos"],["nous pouvons","podemos","puedemos","pueden"],["ils font","hacen","hace","hagen"],["ils ont","tienen","tenen","tiene"],["ils peuvent","pueden","poden","podemos"],["il veut","quiere","quieres","quiero"],["il vient","viene","vene","vienen"],["tu donnes","das","dares","da"],["tu sais","sabes","sés","sabe"]],
+[["je pense","pienso","penso","pensamos"],["nous pensons","pensamos","piensamos","pienso"],["je dors","duermo","dormo","dormimos"],["nous dormons","dormimos","duermimos","dormemos"],["je demande","pido","pedo","pedimos"],["nous demandons","pedimos","pidimos","pedirmos"],["je mets","pongo","pono","puedo"],["je sors","salgo","salo","sé"],["j'apporte","traigo","trao","tengo"],["je reviens","vuelvo","volvo","vuelve"],["je joue","juego","jugo","juega"],["je connais","conozco","conoco","conoce"],["je sais","sé","soy","sabo"],["ils font","hacen","hace","hagen"],["je dis","digo","doy","deco"],["nous venons","venimos","vemos","venemos"]]];
+const IDX={"fr:faire": [0.25, 0.572], "es:hacer": [1.072, 0.631], "fr:vouloir": [1.953, 0.715], "es:querer": [2.918, 0.573], "fr:donner": [3.741, 0.623], "es:dar": [4.614, 0.547], "fr:dire": [5.412, 0.55], "es:decir": [6.212, 0.678], "fr:voir": [7.139, 0.589], "es:ver": [7.978, 0.573], "fr:aller": [8.801, 0.544], "es:ir": [9.595, 0.523], "fr:entendre": [10.368, 0.825], "es:oír": [11.442, 0.556], "fr:savoir": [12.249, 0.731], "es:saber": [13.23, 0.649], "fr:pouvoir": [14.129, 0.672], "es:poder": [15.052, 0.588], "fr:avoir (posséder)": [15.889, 1.025], "es:tener": [17.164, 0.556], "fr:avoir (auxiliaire)": [17.97, 1.109], "es:haber": [19.329, 0.589], "fr:venir": [20.168, 0.726], "es:venir": [21.144, 0.653], "fr:mettre": [22.047, 0.585], "es:poner": [22.881, 0.544], "fr:sortir": [23.675, 0.832], "es:salir": [24.758, 0.652], "fr:demander": [25.66, 0.768], "es:pedir": [26.678, 0.607], "fr:penser": [27.535, 0.67], "es:pensar": [28.454, 0.665], "fr:dormir": [29.369, 0.778], "es:dormir": [30.397, 0.684], "fr:apporter": [31.331, 0.762], "es:traer": [32.343, 0.563], "fr:je sais": [33.156, 0.694], "es:sé": [34.101, 0.48], "fr:je suis": [34.831, 0.729], "es:soy": [35.81, 0.515], "fr:je donne": [36.575, 0.767], "es:doy": [37.592, 0.518], "fr:je dis": [38.36, 0.668], "es:digo": [39.278, 0.639], "fr:je vais": [40.167, 0.686], "es:voy": [41.103, 0.572], "fr:je vois": [41.924, 0.629], "es:veo": [42.803, 0.557], "fr:je fais": [43.611, 0.672], "es:hago": [44.533, 0.587], "fr:je viens": [45.37, 0.733], "es:vengo": [46.353, 0.682], "fr:je peux": [47.285, 0.721], "es:puedo": [48.256, 0.568], "fr:je veux": [49.074, 0.689], "es:quiero": [50.014, 0.556], "fr:j'ai": [50.819, 0.507], "es:tengo": [51.577, 0.58], "fr:j'entends": [52.407, 0.748], "es:oigo": [53.405, 0.606], "fr:nous allons": [54.261, 0.758], "es:vamos": [55.269, 0.661], "fr:nous voyons": [56.181, 0.778], "es:vemos": [57.209, 0.633], "fr:nous venons": [58.092, 0.738], "es:venimos": [59.079, 0.718], "fr:nous pouvons": [60.047, 0.769], "es:podemos": [61.066, 0.699], "fr:ils font": [62.016, 0.704], "es:hacen": [62.97, 0.607], "fr:ils ont": [63.827, 0.721], "es:tienen": [64.798, 0.594], "fr:ils peuvent": [65.642, 0.82], "es:pueden": [66.712, 0.595], "fr:il veut": [67.557, 0.639], "es:quiere": [68.446, 0.577], "fr:il vient": [69.273, 0.736], "es:viene": [70.259, 0.635], "fr:tu donnes": [71.144, 0.756], "es:das": [72.15, 0.6], "fr:tu sais": [73.0, 0.679], "es:sabes": [73.929, 0.619], "fr:je pense": [74.798, 0.849], "es:pienso": [75.897, 0.65], "fr:nous pensons": [76.796, 0.892], "es:pensamos": [77.938, 0.765], "fr:je dors": [78.954, 0.692], "es:duermo": [79.896, 0.637], "fr:nous dormons": [80.783, 0.816], "es:dormimos": [81.849, 0.846], "fr:je demande": [82.944, 0.888], "es:pido": [84.082, 0.516], "fr:nous demandons": [84.849, 0.874], "es:pedimos": [85.972, 0.73], "fr:je mets": [86.953, 0.63], "es:pongo": [87.833, 0.594], "fr:je sors": [88.677, 0.755], "es:salgo": [89.682, 0.623], "fr:j'apporte": [90.555, 0.837], "es:traigo": [91.642, 0.669], "fr:je reviens": [92.561, 0.845], "es:vuelvo": [93.656, 0.707], "fr:je joue": [94.613, 0.707], "es:juego": [95.57, 0.664], "fr:je connais": [96.484, 0.762], "es:conozco": [97.496, 0.77], "fr:Round un.": [98.516, 1.177], "fr:Round deux.": [99.943, 1.106], "fr:Round trois.": [101.299, 1.203], "fr:Esquive !": [102.752, 0.816], "fr:Rafale !": [103.818, 0.804], "fr:Repos. Respire.": [104.872, 1.105], "fr:Fin du combat.": [106.227, 0.944]};
+const NAMES=['El Toro','La Sombra','El Rey'],LIMIT=[4.5,3.8,3.2];
+let ROUND=120;const REST=30;
+function chips(){$('len').innerHTML='';[[120,'Rounds de 2 min'],[180,'Rounds de 3 min']].forEach(([v,t])=>{const b=document.createElement('button');b.className='chip';b.textContent=t;b.setAttribute('aria-pressed',ROUND===v);b.onclick=()=>{ROUND=v;chips()};$('len').append(b)})}
+chips();
+
+// ---------- Son
+let ctx=null,vbuf=null,keep=null;
+async function audio(){
+  try{if(!keep){keep=new Audio("data:audio/wav;base64,UklGRmQfAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YUAfAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==");keep.loop=true;keep.setAttribute('playsinline','')}keep.play().catch(()=>{})}catch(e){}
+  try{ctx=ctx||new (window.AudioContext||window.webkitAudioContext)();await ctx.resume()}catch(e){ctx=null}
+  if(ctx&&!vbuf){try{const r=await fetch('voz.mp3');const ab=await r.arrayBuffer();vbuf=await new Promise((ok,ko)=>ctx.decodeAudioData(ab,ok,ko))}catch(e){vbuf=null}}
+}
+function say(k){const s=IDX[k];if(!ctx||!vbuf||!s)return;const n=ctx.createBufferSource(),g=ctx.createGain();g.gain.value=1.6;n.buffer=vbuf;n.connect(g).connect(ctx.destination);n.start(ctx.currentTime+.01,Math.max(0,s[0]-.03),s[1]+.12)}
+function tone(f,d,v,type,f2){if(!ctx)return;const t=ctx.currentTime,o=ctx.createOscillator(),g=ctx.createGain();o.type=type||'sine';o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+d);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(v,t+.008);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g).connect(ctx.destination);o.start(t);o.stop(t+d+.03)}
+function noise(d,v,f1,f2){if(!ctx)return;const t=ctx.currentTime,n=ctx.createBufferSource(),b=ctx.createBuffer(1,Math.ceil(ctx.sampleRate*d),ctx.sampleRate),a=b.getChannelData(0);for(let i=0;i<a.length;i++)a[i]=Math.random()*2-1;n.buffer=b;const fl=ctx.createBiquadFilter();fl.type='bandpass';fl.Q.value=1.2;fl.frequency.setValueAtTime(f1,t);fl.frequency.exponentialRampToValueAtTime(f2,t+d);const g=ctx.createGain();g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);n.connect(fl).connect(g).connect(ctx.destination);n.start(t)}
+const sfx={bell(){tone(880,1.4,.25);tone(1320,1.1,.12);tone(660,1.6,.1)},thump(p){tone(150,.16,.5*p,'sine',50);noise(.09,.35*p,900,200)},bad(){tone(180,.3,.3,'sawtooth',90)},whoosh(){noise(.45,.3,300,2400)},ouch(){tone(90,.35,.6,'square',40);noise(.2,.4,400,120)},ding(){tone(1175,.18,.15);tone(1568,.25,.1)}};
+function buzz(i,d,hand){document.querySelectorAll('.glove').forEach(e=>{if(hand&&e.id!==hand)return;try{const tc=e.components['tracked-controls'],g=tc&&tc.controller&&tc.controller.gamepad,h=g&&g.hapticActuators&&g.hapticActuators[0];h&&h.pulse&&h.pulse(i,d)}catch(x){}})}
+
+// ---------- Jeu
+const G={on:false,state:'idle',T:0,next:null,round:0,tRound:0,stats:[],missed:[],best:0};
+AFRAME.registerComponent('game',{
+  init(){
+    const THREE=AFRAME.THREE,sc=this.el.object3D;this.THREE=THREE;
+    const V=()=>new THREE.Vector3();this.h=V();this.f=V();this.r=V();this.tmp=V();
+    const label=(w,h,pw,ph)=>{const c=document.createElement('canvas');c.width=w;c.height=h;const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;const m=new THREE.Mesh(new THREE.PlaneGeometry(pw,ph),new THREE.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false}));m.userData={c,x:c.getContext('2d'),tex};return m};
+    this.write=(m,lines,bg)=>{const {c,x,tex}=m.userData;x.clearRect(0,0,c.width,c.height);if(bg){x.fillStyle=bg;x.beginPath();x.roundRect(0,0,c.width,c.height,c.height*.18);x.fill()}
+      x.textAlign='center';x.textBaseline='middle';const n=lines.length;lines.forEach((L,i)=>{let s=L[1];x.font='800 '+s+'px system-ui,sans-serif';while(x.measureText(L[0]).width>c.width*.92&&s>18){s-=4;x.font='800 '+s+'px system-ui,sans-serif'}x.fillStyle=L[2]||'#fff';x.fillText(L[0],c.width/2,c.height*(i+.5)/n+2)});tex.needsUpdate=true};
+    // El Toro
+    const T=new THREE.Group(),mat=(c,e)=>new THREE.MeshStandardMaterial({color:c,emissive:e||0,roughness:.6});
+    const body=new THREE.Mesh(new THREE.CapsuleGeometry(.2,.5,6,16),mat(0x5a1016,0x220406));body.position.y=1.12;T.add(body);
+    const head=new THREE.Mesh(new THREE.SphereGeometry(.14,24,16),mat(0x6e141b,0x2a0508));head.position.y=1.62;T.add(head);
+    [-1,1].forEach(s=>{const hn=new THREE.Mesh(new THREE.ConeGeometry(.035,.2,12),mat(0xf1ece4));hn.position.set(s*.13,1.76,0);hn.rotation.z=-s*.7;T.add(hn);
+      const ey=new THREE.Mesh(new THREE.SphereGeometry(.022,10,8),new THREE.MeshBasicMaterial({color:0xffc478}));ey.position.set(s*.055,1.64,.125);T.add(ey)});
+    this.tg=[-1,1].map(s=>{const g=new THREE.Mesh(new THREE.SphereGeometry(.085,18,12),mat(0xe8412a,0x400a06));g.position.set(s*.2,1.42,.22);T.add(g);return g});
+    this.hp=new THREE.Mesh(new THREE.PlaneGeometry(.6,.035),new THREE.MeshBasicMaterial({color:0xffc478}));this.hp.position.set(0,1.93,0);T.add(this.hp);
+    this.panel=label(1024,384,.95,.356);this.panel.position.set(0,2.2,0);T.add(this.panel);
+    this.info=label(1024,96,.8,.075);this.info.position.set(0,1.99,0);T.add(this.info);
+    T.visible=false;sc.add(T);this.toro=T;this.toroHead=head;
+    // Cibles
+    this.pads=[0,1,2].map(()=>{const g=new THREE.Group();const d=new THREE.Mesh(new THREE.CircleGeometry(.125,40),new THREE.MeshBasicMaterial({color:0x10131f,transparent:true,opacity:.82}));
+      const ring=new THREE.Mesh(new THREE.RingGeometry(.125,.14,40),new THREE.MeshBasicMaterial({color:0xffc478}));const t=label(512,256,.24,.12);t.position.z=.004;g.add(d,ring,t);g.userData={t,ring,word:'',in:[false,false]};g.visible=false;sc.add(g);return g});
+    const bg=new THREE.Group();bg.add(new THREE.Mesh(new THREE.CircleGeometry(.17,40),new THREE.MeshBasicMaterial({color:0xe8412a,transparent:true,opacity:.85})));const bt=label(512,256,.3,.15);bt.position.z=.004;bg.add(bt);bg.userData={t:bt,in:[false,false]};bg.visible=false;sc.add(bg);this.burst=bg;
+    // Attaques
+    this.atkG=new THREE.Mesh(new THREE.SphereGeometry(.1,20,14),new THREE.MeshBasicMaterial({color:0xff2a1a}));this.atkG.visible=false;sc.add(this.atkG);
+    this.atkB=new THREE.Mesh(new THREE.BoxGeometry(1.3,.16,.1),new THREE.MeshBasicMaterial({color:0xff2a1a,transparent:true,opacity:.9}));this.atkB.visible=false;sc.add(this.atkB);
+    this.flash=new THREE.Mesh(new THREE.SphereGeometry(.4,16,12),new THREE.MeshBasicMaterial({color:0xff0000,transparent:true,opacity:0,side:THREE.BackSide,depthTest:false}));sc.add(this.flash);
+    this.gl=[$('gl'),$('gr')];this.gp=[V(),V()];this.gprev=[V(),V()];this.gs=[0,0];this.cool=[0,0];
+    this.recoil=0;this.lunge=0;window.GAME=this;
+  },
+  head(){$('cam').object3D.getWorldPosition(this.h);return this.h},
+  // ---- déroulé
+  later(s,fn){G.next={t:G.T+s,fn}},
+  startFight(){G.on=true;G.T=0;G.round=0;G.stats=[];G.missed=[];this.anchor();this.toro.visible=true;this.startRound()},
+  anchor(){const h=this.head(),c=$('cam').object3D;c.getWorldDirection(this.f);this.f.multiplyScalar(-1);this.f.y=0;if(this.f.lengthSq()<1e-4)this.f.set(0,0,-1);this.f.normalize();
+    this.toro.position.set(h.x+this.f.x*1.05,h.y-1.6,h.z+this.f.z*1.05);this.toro.lookAt(h.x,this.toro.position.y,h.z)},
+  startRound(){G.round++;G.tRound=ROUND;G.n=0;this.S={good:0,bad:0,rt:0,taken:0,dodged:0,burst:0,kd:0,pts:0};G.stats.push(this.S);this.thp=40;this.queue=[];this.anchor();
+    sfx.bell();say('fr:Round '+['un','deux','trois'][G.round-1]+'.');this.write(this.panel,[['ROUND '+G.round,120,'#ffc478'],[NAMES[G.round-1],90,'#fff']],'rgba(10,8,12,.8)');
+    G.state='intro';this.later(2.4,()=>this.ask())},
+  pick(){if(!this.queue.length){const a=Q[G.round-1].slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}this.queue=a}return this.queue.shift()},
+  ask(){
+    if(G.tRound<=0){this.endRound();return}
+    G.n++;if(G.n%4===0){this.attack(G.round>=3?2:1,()=>this.ask2());return}this.ask2()},
+  ask2(){const q=this.q=this.pick();this.write(this.panel,[[q[0]+' ?',150,'#fff']],'rgba(10,8,12,.8)');say('fr:'+q[0]);G.state='wait';this.later(.5,()=>this.spawn())},
+  spawn(){
+    const h=this.head(),q=this.q;this.tmp.copy(this.toro.position).sub(h);this.tmp.y=0;this.f.copy(this.tmp).normalize();this.r.set(-this.f.z,0,this.f.x);
+    const slots=[[.46,-.27,-.1],[.42,0,-.42],[.46,.27,-.1]],w=[q[1],q[2],q[3]];for(let i=2;i>0;i--){const j=Math.floor(Math.random()*(i+1));[w[i],w[j]]=[w[j],w[i]]}
+    this.pads.forEach((p,i)=>{const s=slots[i];p.position.set(h.x+this.f.x*s[0]+this.r.x*s[1],h.y+s[2],h.z+this.f.z*s[0]+this.r.z*s[1]);p.lookAt(h.x,p.position.y,h.z);
+      p.userData.word=w[i];p.userData.in=[true,true];p.userData.ring.material.color.set(0xffc478);this.write(p.userData.t,[[w[i],120,'#fff']]);p.visible=true;p.scale.setScalar(.2)});
+    G.state='pads';G.t0=G.T;G.dead=G.T+LIMIT[G.round-1]},
+  hidePads(){this.pads.forEach(p=>p.visible=false)},
+  hit(i,sp,hand){
+    const q=this.q,p=this.pads[i];
+    if(p.userData.word===q[1]){const rt=G.T-G.t0,dmg=rt<1.2?3:rt<2?2:1,S=this.S;S.good++;S.rt+=rt;S.pts+=10*dmg;this.thp-=dmg*2;this.recoil=1;sfx.thump(Math.min(1,.5+sp/6));buzz(1,90,hand);say('es:'+q[1]);
+      this.write(this.panel,[['✓ '+q[1],150,'#8fe3b0'],[rt.toFixed(2).replace('.',',')+' s'+(dmg===3?' · coup lourd':''),80,'#ffc478']],'rgba(10,8,12,.8)');this.hidePads();
+      if(this.thp<=0){this.thp=40;S.kd++;S.pts+=50;sfx.bell();this.write(this.panel,[['KNOCKDOWN',150,'#ffc478'],[q[1],110,'#8fe3b0']],'rgba(10,8,12,.8)')}
+      this.startBurst()}
+    else this.fail(true,hand)},
+  fail(wrong,hand){const q=this.q,S=this.S;S.bad++;S.pts-=5;sfx.bad();buzz(.5,150,hand);if(!G.missed.some(m=>m[0]===q[0]&&m[1]===q[1]))G.missed.push(q);this.queue.splice(Math.min(2,this.queue.length),0,q);
+    this.write(this.panel,[['✗ '+q[0],100,'#ff8a80'],['= '+q[1],150,'#fff']],'rgba(60,8,8,.85)');this.hidePads();G.state='show';this.later(.7,()=>{say('es:'+q[1]);this.later(.9,()=>this.attack(1,()=>this.ask()))})},
+  startBurst(){const h=this.head();this.tmp.copy(this.toro.position).sub(h);this.tmp.y=0;this.f.copy(this.tmp).normalize();const b=this.burst;b.position.set(h.x+this.f.x*.45,h.y-.28,h.z+this.f.z*.45);b.lookAt(h.x,b.position.y,h.z);b.userData.in=[true,true];this.bn=0;this.write(b.userData.t,[['RAFALE',110,'#fff']]);b.visible=true;G.state='burst';this.later(1.7,()=>{b.visible=false;this.ask()})},
+  attack(n,done){
+    const hook=Math.random()<.4,h=this.head(),tele=.6-.06*G.round,fly=.5-.05*G.round;this.atk={hook,t0:G.T,tele,fly,x:h.x,y:h.y,z:h.z,n,done};
+    this.write(this.panel,[[hook?'BAISSE-TOI':'ESQUIVE',170,'#ff8a80']],'rgba(60,8,8,.85)');sfx.whoosh();this.lunge=1;G.state='atk'},
+  resolve(){const a=this.atk,h=this.head(),S=this.S;let ok;if(a.hook)ok=h.y<a.y-.2;else ok=Math.hypot(h.x-a.x,h.y-a.y,h.z-a.z)>.2;if(window.__dodge!==undefined)ok=window.__dodge;
+    this.atkG.visible=false;this.atkB.visible=false;
+    if(ok){S.dodged++;S.pts+=5;sfx.ding();this.write(this.panel,[['ESQUIVÉ',150,'#8fe3b0']],'rgba(10,8,12,.8)')}else{S.taken++;S.pts-=8;sfx.ouch();buzz(1,220);this.flash.material.opacity=.55;this.write(this.panel,[['TOUCHÉ',150,'#ff8a80']],'rgba(60,8,8,.85)')}
+    G.state='show';if(a.n>1)this.later(.45,()=>this.attack(a.n-1,a.done));else this.later(.6,a.done)},
+  endRound(){this.hidePads();this.burst.visible=false;sfx.bell();const S=this.S;
+    if(G.round<3){say('fr:Repos. Respire.');G.state='rest';G.rest=REST;this.later(REST,()=>this.startRound())}
+    else{say('fr:Fin du combat.');G.state='done';this.finish()}},
+  finish(){const tot=G.stats.reduce((a,s)=>a+s.pts,0),g=G.stats.reduce((a,s)=>a+s.good,0),b=G.stats.reduce((a,s)=>a+s.bad,0),rt=G.stats.reduce((a,s)=>a+s.rt,0);
+    this.write(this.panel,[['FIN · '+tot+' pts',120,'#ffc478'],[g+' justes sur '+(g+b)+(g?' · '+(rt/g).toFixed(2).replace('.',',')+' s':''),80,'#fff']],'rgba(10,8,12,.8)');summary()},
+  // ---- boucle
+  tick(t,dtms){
+    const dt=Math.min(.05,dtms/1000),THREE=this.THREE;
+    this.gl.forEach((e,i)=>{this.gprev[i].copy(this.gp[i]);e.object3D.getWorldPosition(this.gp[i]);const v=this.gp[i].distanceTo(this.gprev[i])/Math.max(dt,.001);this.gs[i]=this.gs[i]*.5+v*.5;this.cool[i]-=dt});
+    this.flash.position.copy(this.head());if(this.flash.material.opacity>0)this.flash.material.opacity=Math.max(0,this.flash.material.opacity-dt*1.6);
+    if(!G.on)return;G.T+=dt;
+    if(G.state!=='rest'&&G.state!=='intro'&&G.state!=='done')G.tRound-=dt;
+    // El Toro bouge
+    this.recoil=Math.max(0,this.recoil-dt*4);this.lunge=Math.max(0,this.lunge-dt*2);
+    this.toro.rotation.x=-this.recoil*.28;this.toroHead.position.x=Math.sin(G.T*2.2)*.03;this.tg.forEach((g,i)=>{g.position.y=1.42+Math.sin(G.T*3+i*2)*.02;g.position.z=.22+(i===0?this.lunge*.25:0)});
+    this.hp.scale.x=Math.max(.001,this.thp/40);
+    const m=Math.max(0,Math.ceil(G.state==='rest'?G.rest:G.tRound)),S=this.S;if(G.state==='rest'){G.rest-=dt;this.write(this.panel,[['REPOS '+Math.ceil(G.rest),150,'#ffc478'],[S.good+' justes · '+S.taken+' encaissés · '+S.pts+' pts',70,'#fff']],'rgba(10,8,12,.8)')}
+    if((this._m!==m||this._p!==S.pts)){this._m=m;this._p=S.pts;this.write(this.info,[['R'+G.round+' · '+Math.floor(m/60)+':'+String(m%60).padStart(2,'0')+' · '+S.pts+' pts'+(S.kd?' · '+S.kd+' KD':''),64,'#fff']])}
+    if(G.next&&G.T>=G.next.t){const fn=G.next.fn;G.next=null;fn()}
+    if(G.state==='pads'){
+      this.pads.forEach((p,pi)=>{if(!p.visible)return;p.scale.setScalar(Math.min(1,p.scale.x+dt*8));
+        for(let i=0;i<2;i++){const inside=this.gp[i].distanceTo(p.position)<.16;if(inside&&!p.userData.in[i]&&this.gs[i]>.8&&this.cool[i]<=0&&G.state==='pads'){this.cool[i]=.2;this.hit(pi,this.gs[i],this.gl[i].id)}p.userData.in[i]=inside}});
+      if(G.state==='pads'&&G.T>G.dead)this.fail(false)}
+    if(G.state==='burst'){const b=this.burst;for(let i=0;i<2;i++){const inside=this.gp[i].distanceTo(b.position)<.2;if(inside&&!b.userData.in[i]&&this.gs[i]>.8&&this.cool[i]<=0){this.cool[i]=.1;this.bn++;this.S.burst++;this.S.pts+=2;this.thp-=1;this.recoil=.6;sfx.thump(.7);buzz(.8,50,this.gl[i].id);this.write(b.userData.t,[['×'+this.bn,150,'#fff']])}b.userData.in[i]=inside}}
+    if(G.state==='atk'){const a=this.atk,e=G.T-a.t0;
+      if(e>=a.tele){const u=Math.min(1,(e-a.tele)/a.fly);
+        if(a.hook){this.atkB.visible=true;this.r.set(-this.f.z,0,this.f.x);const off=(1-u)*1.4-.0;this.atkB.position.set(a.x+this.r.x*off+this.f.x*.02,a.y,a.z+this.r.z*off+this.f.z*.02);this.atkB.lookAt(this.toro.position.x,a.y,this.toro.position.z)}
+        else{this.atkG.visible=true;this.tg[0].getWorldPosition(this.tmp);this.atkG.position.set(this.tmp.x+(a.x-this.tmp.x)*u,this.tmp.y+(a.y-this.tmp.y)*u,this.tmp.z+(a.z-this.tmp.z)*u)}
+        if(u>=1)this.resolve()}}
+  }
+});
+
+function summary(){
+  const L=$('sum');L.innerHTML='';L.hidden=false;
+  G.stats.forEach((s,i)=>{const li=document.createElement('li');li.innerHTML='<span>Round '+(i+1)+' · '+s.good+' justes, '+s.bad+' ratées, '+s.taken+' encaissés, '+s.dodged+' esquives</span><b>'+s.pts+' pts</b>';L.append(li)});
+  G.missed.forEach(q=>{const li=document.createElement('li');li.innerHTML='<span>'+q[0]+'</span><b>'+q[1]+'</b>';L.append(li)});
+  $('intro').textContent=G.missed.length?'Résultat du combat, puis les formes à revoir :':'Résultat du combat. Aucune forme ratée.';$('go').textContent='Nouveau combat';
+}
+const scene=document.querySelector('a-scene');
+scene.addEventListener('enter-vr',()=>{$('ui').hidden=true;setTimeout(()=>window.GAME.startFight(),1500)});
+scene.addEventListener('exit-vr',()=>{G.on=false;window.GAME.toro.visible=false;window.GAME.hidePads();window.GAME.burst.visible=false;if(G.stats.length)summary();$('ui').hidden=false});
+$('go').onclick=async()=>{
+  $('st').textContent='Chargement du son…';await audio();$('st').textContent='';
+  let ar=false,vr=false;try{ar=await navigator.xr.isSessionSupported('immersive-ar')}catch(e){}try{vr=await navigator.xr.isSessionSupported('immersive-vr')}catch(e){}
+  try{if(ar){await scene.enterAR();return}if(vr){scene.object3D.background=new AFRAME.THREE.Color(0x07080f);await scene.enterVR();return}}catch(e){$('st').textContent='Entrée dans le casque impossible : '+e.message;return}
+  // Essai sur écran : touches 1 2 3 pour frapper, espace pour la rafale, D pour esquiver
+  scene.object3D.background=new AFRAME.THREE.Color(0x07080f);$('ui').hidden=true;window.GAME.startFight();
+};
+addEventListener('keydown',e=>{const g=window.GAME;if(!g||!G.on)return;if(G.state==='pads'&&'123'.includes(e.key))g.hit(+e.key-1,3,'gr');if(G.state==='burst'&&e.key===' '){g.bn++;g.S.burst++;g.S.pts+=2}if(e.key==='d')window.__dodge=true;if(e.key==='f')window.__dodge=false});
+</script>
+</body>
+</html>
