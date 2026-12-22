@@ -11,35 +11,58 @@ html,body{margin:0;height:100%;background:#000;color:#f2f2f2;font:16px/1.45 syst
 #ui{padding:26px 22px;max-width:520px;margin:0 auto}
 h1{font-size:30px;margin:0 0 4px;letter-spacing:-.5px}
 p{color:#9a9a9a;margin:6px 0}
-.lab{font-size:12px;letter-spacing:1.5px;text-transform:uppercase;color:#8a8a8a;margin:20px 0 8px}
+.lab{font-size:12px;letter-spacing:1.5px;text-transform:uppercase;color:#8a8a8a;margin:22px 0 8px}
 .row{display:grid;gap:8px}.c2{grid-template-columns:repeat(2,1fr)}.c3{grid-template-columns:repeat(3,1fr)}.c4{grid-template-columns:repeat(4,1fr)}
 button{font:inherit;color:inherit;background:none;border:1px solid #333;border-radius:12px;padding:12px 8px;cursor:pointer}
 button[aria-pressed=true]{background:#f2f2f2;color:#000;border-color:#f2f2f2}
 button small{display:block;opacity:.65;font-size:12px}
 #go{width:100%;margin-top:22px;padding:18px;font-size:18px;font-weight:700;background:#f2f2f2;color:#000;border-color:#f2f2f2}
 #st{min-height:24px;color:#ffb020}
-#hint{font-size:14px;min-height:44px}
-ul{color:#9a9a9a;padding-left:20px;font-size:14px}ul b{color:#f2f2f2}
+#pose{display:block;width:100%;height:auto;border:1px solid #222;border-radius:14px;background:#0a0a0a}
+ol{color:#9a9a9a;padding-left:22px;font-size:14px;margin:10px 0 0}ol b{color:#f2f2f2}
 #stage{position:fixed;inset:0;display:none;background:#000;touch-action:none;user-select:none;-webkit-user-select:none}
 #stage.on{display:block}
 #dot{position:absolute;left:50%;top:50%;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;background:#fff}
 #fr{position:absolute;left:12px;right:12px;bottom:calc(50% + 26px);text-align:center;color:#a8a8a8;font-size:18px}
 #es{position:absolute;left:12px;right:12px;top:calc(50% + 26px);text-align:center;font-size:29px;font-weight:700;line-height:1.2}
 #foot{position:absolute;left:12px;right:12px;bottom:18px;text-align:center;color:#5a5a5a;font-size:13px}
-#stage.dead{background:#c81e10}
+#stage.dead{background:#c81e10}#stage.dead #foot,#stage.dead #fr{color:#fff}
 </style>
 </head>
 <body>
 <div id="ui">
   <h1>La Estatua</h1>
-  <p>Version téléphone, 15 minutes : 2 blocs de 5 formules d'espagnol, puis rappel des 10. Tu bouges, le bloc repart à zéro.</p>
+  <p>Téléphone, 15 minutes : 2 blocs de 5 formules d'espagnol, puis rappel des 10. Le téléphone bouge, tu as perdu.</p>
 
-  <div class="lab">Contrôle</div>
-  <div class="row c2" id="md">
-    <button data-m="capteur" aria-pressed="true">Téléphone en main<small>capteurs de mouvement</small></button>
-    <button data-m="pouce">Pouce posé<small>il ne glisse pas, il ne se lève pas</small></button>
-  </div>
-  <p id="hint"></p>
+  <div class="lab">La position</div>
+  <svg id="pose" viewBox="0 0 360 300" role="img" aria-label="Assis à une table, les deux coudes plantés sur la table, le téléphone tenu à deux mains à hauteur des yeux, dos droit, pieds à plat.">
+    <g fill="none" stroke="#f2f2f2" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M20 288H340" stroke="#333" stroke-width="2"/>
+      <path d="M130 198H335M318 198V288" stroke="#666"/>
+      <path d="M38 216H108M48 216V288M100 216V288" stroke="#444"/>
+      <circle cx="104" cy="80" r="19"/>
+      <path d="M96 104L84 208"/>
+      <path d="M84 208L152 212L152 284L176 284"/>
+      <path d="M96 116L168 193L192 104"/>
+    </g>
+    <rect x="189" y="52" width="10" height="64" rx="3" fill="#f2f2f2" transform="rotate(4 194 84)"/>
+    <circle cx="187" cy="82" r="3.5" fill="#ffa51f"/>
+    <path d="M124 80H182" stroke="#ffa51f" stroke-width="1.5" stroke-dasharray="4 4"/>
+    <circle cx="117" cy="78" r="2.5" fill="#f2f2f2"/>
+    <g font-family="system-ui,sans-serif" font-size="12" font-weight="700" text-anchor="middle">
+      <g fill="#ffa51f"><circle cx="153" cy="64" r="10"/><circle cx="206" cy="178" r="10"/><circle cx="222" cy="84" r="10"/><circle cx="62" cy="150" r="10"/><circle cx="200" cy="270" r="10"/></g>
+      <g fill="#000"><text x="153" y="68">1</text><text x="206" y="182">2</text><text x="222" y="88">3</text><text x="62" y="154">4</text><text x="200" y="274">5</text></g>
+    </g>
+    <text x="153" y="98" fill="#8a8a8a" font-family="system-ui,sans-serif" font-size="11" text-anchor="middle">35 à 40 cm</text>
+  </svg>
+  <ol>
+    <li><b>Le point à hauteur des yeux</b>, écran bien droit, à 35 ou 40 cm. Regard horizontal, menton libre.</li>
+    <li><b>Les deux coudes plantés sur la table</b>, écartés de la largeur des épaules. C'est la table qui porte, pas tes bras.</li>
+    <li><b>Deux mains</b>, le téléphone calé entre les paumes, pouces sur les bords, aucun doigt sur l'écran.</li>
+    <li><b>Dos droit, sans dossier</b>, épaules basses. Rien pour t'avachir.</li>
+    <li><b>Pieds à plat</b>, jambes décroisées, immobiles.</li>
+  </ol>
+  <p>Dans cette position, ce ne sont plus tes muscles qui lâchent. Ce qui fait bouger le téléphone, c'est l'envie de bouger : se gratter, avaler, ajuster, vérifier. C'est elle que tu entraînes à tenir.</p>
 
   <div class="lab">Tolérance</div>
   <div class="row c3" id="lv">
@@ -47,6 +70,7 @@ ul{color:#9a9a9a;padding-left:20px;font-size:14px}ul b{color:#f2f2f2}
     <button data-l="1" aria-pressed="true">Statue<small>0,4°</small></button>
     <button data-l="2">Commando<small>0,2°</small></button>
   </div>
+  <p style="font-size:14px">Avant chaque bloc, la page mesure ton immobilité pendant 3 secondes. Si ta main ou le capteur tremble déjà plus que le niveau choisi, le seuil se cale juste au-dessus, et il s'affiche.</p>
 
   <div class="lab">Sanction</div>
   <div class="row c2" id="sa">
@@ -62,88 +86,91 @@ ul{color:#9a9a9a;padding-left:20px;font-size:14px}ul b{color:#f2f2f2}
 
   <button id="go">Lancer les 15 minutes</button>
   <p id="st"></p>
-  <ul>
-    <li><b>Son activé</b>, écouteurs conseillés. Coudes calés sur une table ou sur les genoux, le point à hauteur des yeux.</li>
-    <li>3 secondes sans bouger et ça démarre tout seul. <b>Point blanc</b> : tu écoutes. <b>Point orange</b> : tu dis l'espagnol à voix haute, avant la voix.</li>
-    <li>Écran rouge : tu as bougé. Le bloc recommence, ou toute la séance si tu as choisi « Séance à zéro ».</li>
-  </ul>
+  <p style="font-size:14px">Point blanc : tu écoutes. Point orange : tu dis l'espagnol à voix haute, avant la voix. Écran rouge : tu as bougé.</p>
 </div>
 
 <div id="stage"><div id="fr"></div><div id="dot"></div><div id="es"></div><div id="foot"></div></div>
-<audio id="A" src="voz.mp3" preload="auto" playsinline></audio>
 
 <script>
-const $=i=>document.getElementById(i),D=window.DATA,A=$('A');
+const $=i=>document.getElementById(i),D=window.DATA;
 const FAST=location.search.includes('fast'),TS=FAST?0.01:1;
-const LV=[{ang:.8,rate:6,px:3},{ang:.4,rate:3.5,px:2},{ang:.2,rate:2,px:1.5}];
-const G={mode:'idle',run:0,gen:0,deaths:0,best:0,t0:0,ctrl:'capteur',lvl:1,b0:0};
-const M={ok:FAST,g:[0,9.8,0],rate:0,last:0},TH={down:false,id:null,x:0,y:0,cx:0,cy:0};
-let ref=null,anc=null,tSet=0,settleRes=null,cur=null,wl=null;
+const LV=[{ang:.8,rate:6},{ang:.4,rate:3.5},{ang:.2,rate:2}];
+const G={mode:'idle',run:0,gen:0,deaths:0,best:0,t0:0,lvl:1,b0:0,hard:0,why:''};
+const M={ok:FAST,g:[0,9.8,0],rate:0,n:0};
+let ref=null,anc=null,tSet=0,settleRes=null,wl=null,actx=null,buf=null,src=null,sil=null;
+let nA=0,nR=0,TA=.4,TR=3.5,over=0;
 
 function sv(k,v){try{if(v===undefined)return JSON.parse(localStorage.getItem('estatua-m-'+k));localStorage.setItem('estatua-m-'+k,JSON.stringify(v))}catch(e){return null}}
 function pick(box,fn){$(box).onclick=e=>{const b=e.target.closest('button');if(!b)return;for(const x of $(box).children)x.setAttribute('aria-pressed',x===b);fn(b.dataset);paint()}}
-function paint(){
-  $('hint').textContent=G.ctrl==='capteur'?'Tu tiens le téléphone devant toi. Moins d\'un demi-degré d\'inclinaison ou une micro-secousse et c\'est perdu : ta tête et tes mains doivent rester figées.':'Téléphone posé ou tenu, pouce sur l\'écran pendant tout le bloc. Il glisse ou il se lève : perdu.';
-  $('what').textContent='Bloc '+(G.b0+1)+' : '+D.blocs[G.b0]+'. Bloc '+(G.b0+2)+' : '+D.blocs[G.b0+1]+'.';
-}
-pick('md',d=>G.ctrl=d.m);pick('lv',d=>G.lvl=+d.l);pick('sa',d=>G.hard=+d.s);pick('bl',d=>G.b0=+d.b);
+function paint(){$('what').textContent='Bloc '+(G.b0+1)+' : '+D.blocs[G.b0]+'. Bloc '+(G.b0+2)+' : '+D.blocs[G.b0+1]+'.'}
+pick('lv',d=>G.lvl=+d.l);pick('sa',d=>G.hard=+d.s);pick('bl',d=>G.b0=+d.b);
 G.b0=[0,2,4,6].includes(sv('b0'))?sv('b0'):0;
 for(const x of $('bl').children)x.setAttribute('aria-pressed',+x.dataset.b===G.b0);paint();
+const fx=x=>x.toFixed(2).replace('.',',');
 
 /* ---------- capteurs ---------- */
 addEventListener('devicemotion',e=>{
   const a=e.accelerationIncludingGravity,r=e.rotationRate;if(!a||a.x==null)return;
-  M.ok=true;M.last=performance.now();
-  for(let i=0;i<3;i++)M.g[i]+=.12*([a.x,a.y,a.z][i]-M.g[i]);
-  M.rate=r?Math.hypot(r.alpha||0,r.beta||0,r.gamma||0):0;
+  const v=[a.x,a.y,a.z];
+  if(!M.n)M.g=v.slice();else for(let i=0;i<3;i++)M.g[i]+=.1*(v[i]-M.g[i]);
+  const inst=r?Math.hypot(r.alpha||0,r.beta||0,r.gamma||0):0;M.rate+=.3*(inst-M.rate);
+  M.ok=true;M.n++;
 });
-const S=$('stage');
-S.addEventListener('pointerdown',e=>{e.preventDefault();if(TH.down)return;TH.down=true;TH.id=e.pointerId;TH.x=TH.cx=e.clientX;TH.y=TH.cy=e.clientY});
-S.addEventListener('pointermove',e=>{if(e.pointerId===TH.id){TH.cx=e.clientX;TH.cy=e.clientY}});
-function up(e){if(e.pointerId===TH.id){TH.down=false;TH.id=null}}
-S.addEventListener('pointerup',up);S.addEventListener('pointercancel',up);S.addEventListener('contextmenu',e=>e.preventDefault());
 function ang(a,b){const d=(a[0]*b[0]+a[1]*b[1]+a[2]*b[2])/(Math.hypot(...a)*Math.hypot(...b)||1);return Math.acos(Math.max(-1,Math.min(1,d)))*180/Math.PI}
-function snap(){return G.ctrl==='capteur'?M.g.slice():[TH.cx,TH.cy]}
-function moved(from,strict){
-  const L=LV[G.lvl];
-  const f=strict?.7:1;
-  if(G.ctrl==='capteur')return ang(M.g,from)>Math.max(L.ang*f,strict?.2:0)||M.rate>Math.max(L.rate*f,strict?2.5:0);
-  return !TH.down||Math.hypot(TH.cx-from[0],TH.cy-from[1])>L.px*f;
-}
 
 /* ---------- boucle ---------- */
 setInterval(()=>{
-  const now=performance.now();
-  if(cur){if(cur.g!==undefined&&cur.g!==G.gen){A.pause();const c=cur;cur=null;c.rej('x')}
-    else if(A.currentTime>=cur.end||now>cur.tmax){A.pause();const c=cur;cur=null;c.res()}}
+  const now=performance.now(),L=LV[G.lvl];
   if(G.mode==='settle'){
-    if(G.ctrl==='pouce'&&!TH.down){ref=null;$('dot').style.transform='scale(4)';return}
-    if(!ref||moved(ref,true)){ref=snap();tSet=now}
+    const sa=Math.max(L.ang,.5),sr=Math.max(L.rate,6);
+    const d=ref?ang(M.g,ref):99;
+    if(!ref||d>sa||M.rate>sr){ref=M.g.slice();tSet=now;nA=0;nR=0}
+    else{nA=Math.max(nA,d);nR=Math.max(nR,M.rate)}
     const k=Math.min(1,(now-tSet)/(3000*TS));$('dot').style.transform='scale('+(4-3*k)+')';
-    if(k>=1){anc=snap();G.mode='armed';G.t0=now;$('dot').style.transform='';const f=settleRes;settleRes=null;f&&f()}
-  }else if(G.mode==='armed'&&moved(anc,false))die();
+    $('foot').textContent='Immobile '+Math.floor(k*3)+'/3 s · écart '+fx(ref?ang(M.g,ref):0)+'°';
+    if(k>=1){
+      TA=Math.max(L.ang,nA*1.6);TR=Math.max(L.rate,nR*1.6);
+      anc=M.g.slice();over=0;G.mode='armed';G.t0=now;$('dot').style.transform='';const f=settleRes;settleRes=null;f&&f();
+    }
+  }else if(G.mode==='armed'){
+    const d=ang(M.g,anc);
+    if(d>TA||M.rate>TR){if(++over>=2){G.why=d>TA?'inclinaison de '+fx(d)+'° (seuil '+fx(TA)+'°)':'secousse';die()}}else over=0;
+  }
 },30);
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&G.mode==='armed')die()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&G.mode==='armed'){G.why='écran quitté';die()}});
 
-function die(){G.best=Math.max(G.best,(performance.now()-G.t0)/1000);G.mode='free';G.gen++;G.deaths++}
-function settle(){return new Promise(r=>{col('#fff');show(G.ctrl==='pouce'?'Pose ton pouce et ne bouge plus':'Ne bouge plus','','Départ après 3 secondes d\'immobilité');ref=null;settleRes=r;G.mode='settle'})}
+function die(){G.best=Math.max(G.best,(performance.now()-G.t0)/1000);G.mode='free';G.gen++;G.deaths++;stop()}
+function settle(){return new Promise(r=>{col('#fff');show('Mets-toi en position','Ne bouge plus','');ref=null;settleRes=r;G.mode='settle'})}
 function show(fr,es,foot){$('fr').textContent=fr||'';$('es').textContent=es||'';$('foot').textContent=foot||''}
 const col=c=>$('dot').style.background=c;
 function wait(s){const g=G.gen;return new Promise((r,j)=>setTimeout(()=>g===G.gen?r():j('x'),s*1000*TS))}
 const raw=s=>new Promise(r=>setTimeout(r,s*1000*TS));
-function clip(k,g){const c=D.clips[k];if(FAST)return g===undefined?raw(c[1]):wait(c[1]);
-  return new Promise((res,rej)=>{cur={end:c[0]+c[1]+.12,res,rej,g,tmax:performance.now()+(c[1]+2.5)*1000};try{A.currentTime=c[0]}catch(e){}A.play().catch(()=>{})})}
-const say=k=>clip(k,G.gen).then(()=>wait(.15));
+
+/* ---------- son ---------- */
+async function audio(){
+  if(buf||FAST)return;
+  try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}
+  actx=new (window.AudioContext||window.webkitAudioContext)();actx.resume();
+  sil=new Audio('data:audio/wav;base64,UklGRl4RAABXQVZFZm10IBAAAAABAAEAIlYAAESsAAACABAAZGF0YToRAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=');sil.loop=true;sil.setAttribute('playsinline','');sil.play().catch(()=>{});
+  const r=await fetch('voz.mp3');if(!r.ok)throw new Error('fichier son introuvable');
+  const ab=await r.arrayBuffer();
+  buf=await new Promise((res,rej)=>actx.decodeAudioData(ab,res,rej));
+}
+function stop(){try{src&&src.stop()}catch(e){}src=null}
+function play(k){const c=D.clips[k];if(!FAST&&buf){stop();if(actx.state!=='running')actx.resume();const s=actx.createBufferSource();s.buffer=buf;s.connect(actx.destination);s.start(0,c[0],c[1]);src=s}return c[1]}
+const say=k=>wait(play(k)+.15);
+const rawSay=k=>raw(play(k)+.15);
+
 const shuf=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
 const idsOf=b=>D.items.map((it,i)=>it.b===b?i:-1).filter(i=>i>=0);
-
+const seuil=()=>' · seuil '+fx(TA)+'°';
 async function encode(i,foot){const it=D.items[i];col('#fff');show(it.fr,it.es,foot);
   await say('f'+i);await wait(.3);await say('e'+i);await wait(.8);await say('e'+i);await wait(.8);await say('e'+i);col('#ffa51f');await wait(5)}
 async function recall(i,foot){const it=D.items[i];col('#fff');show(it.fr,'',foot);
   await say('f'+i);col('#ffa51f');await wait(7);col('#fff');show(it.fr,it.es,foot);await say('e'+i);await wait(1.3)}
 async function bloc(b,n){
-  const ids=idsOf(b),head='Bloc '+(b+1)+' · '+D.blocs[b]+' · ';
-  show('','Bloc '+(b+1),D.blocs[b]);await say('b'+b);
+  const ids=idsOf(b),head='Bloc '+(b+1)+seuil()+' · ';
+  show('','Bloc '+(b+1),D.blocs[b]+seuil());await say('b'+b);
   await say('nouveau');for(const i of ids)await encode(i,head+'nouveau');
   await say('rappel');for(const i of shuf(ids))await recall(i,head+'rappel 1/4');
   for(const i of shuf(ids))await recall(i,head+'rappel 2/4');
@@ -151,42 +178,42 @@ async function bloc(b,n){
   await say('rappel');for(const i of shuf(ids))await recall(i,head+'rappel 3/4');
   for(const i of shuf(ids))await recall(i,head+'rappel 4/4');
 }
-async function finale(){const all=idsOf(G.b0).concat(idsOf(G.b0+1));show('','Rappel final','');await say('final');for(const i of shuf(all))await recall(i,'Rappel final 1/2');for(const i of shuf(all))await recall(i,'Rappel final 2/2')}
+async function finale(){const all=idsOf(G.b0).concat(idsOf(G.b0+1));show('','Rappel final',seuil().slice(3));await say('final');
+  for(const i of shuf(all))await recall(i,'Rappel final 1/2');for(const i of shuf(all))await recall(i,'Rappel final 2/2')}
 
 async function main(){
   const me=++G.run,STEPS=[()=>bloc(G.b0,0),()=>bloc(G.b0+1,1),finale];
   G.deaths=0;G.best=0;G.mode='free';col('#fff');show('Fixe le point','','Écoute la consigne');
-  await raw(.6);await clip('intro');await raw(.4);
+  await raw(.6);await rawSay('intro');await raw(.4);
   for(let k=0;k<STEPS.length;k++){
     for(;;){
       await settle();if(me!==G.run)return;
       try{await STEPS[k]();break}
       catch(e){if(e!=='x')throw e;if(me!==G.run)return;
-        S.classList.add('dead');col('#fff');show('Perdu','Tu as bougé',(G.hard?'Toute la séance recommence':'Le bloc recommence')+' · chutes : '+G.deaths);
+        $('stage').classList.add('dead');col('#fff');show('Perdu : '+G.why,'Tu as bougé',(G.hard?'Toute la séance recommence':'Le bloc recommence')+' · chutes : '+G.deaths);
         try{navigator.vibrate&&navigator.vibrate(400)}catch(e){}
-        await raw(.5);await clip('perdu');await raw(.6);S.classList.remove('dead');if(G.hard&&k>0){k=0;window.STEP=0}}
+        await raw(.5);await rawSay('perdu');await raw(1.2);$('stage').classList.remove('dead');if(G.hard&&k>0){k=0;window.STEP=0}}
     }
     G.best=Math.max(G.best,(performance.now()-G.t0)/1000);window.STEP=k+1;
   }
   G.mode='free';col('#39d98a');sv('b0',(G.b0+2)%8);
   show('Terminé','Chutes : '+G.deaths,'Plus longue tenue : '+Math.floor(G.best/60)+' min '+String(Math.floor(G.best%60)).padStart(2,'0')+' s · touche pour sortir');
-  clip('fin');window.DONE=true;
-  S.addEventListener('pointerup',()=>location.reload(),{once:true});
+  play('fin');window.DONE=true;
+  $('stage').addEventListener('pointerup',()=>location.reload(),{once:true});
 }
 
 $('go').onclick=async()=>{
+  $('st').textContent='Chargement de la voix…';
+  let perm=null;
+  if(!FAST&&window.DeviceMotionEvent&&DeviceMotionEvent.requestPermission)perm=DeviceMotionEvent.requestPermission().catch(()=>'denied');
+  try{await audio()}catch(e){$('st').textContent='Voix non chargée ('+(e&&e.message||e)+'). Recharge la page.';return}
+  if(perm&&(await perm)!=='granted'){$('st').textContent='Capteurs refusés. Ferme l\'onglet, rouvre la page et accepte « mouvement et orientation ».';return}
+  if(!FAST){await new Promise(r=>setTimeout(r,800));
+    if(!M.ok){$('st').textContent='Ce navigateur ne donne pas les capteurs de mouvement à la page. Ouvre le lien dans Safari ou Chrome, pas dans une appli.';return}}
   $('st').textContent='';
-  try{A.muted=true;await A.play();A.pause();A.muted=false}catch(e){A.muted=false}
-  if(G.ctrl==='capteur'&&!FAST){
-    try{if(window.DeviceMotionEvent&&DeviceMotionEvent.requestPermission){const p=await DeviceMotionEvent.requestPermission();if(p!=='granted')throw 0}}
-    catch(e){$('st').textContent='Capteurs refusés. Autorise le mouvement, ou passe en « Pouce posé ».';return}
-    await new Promise(r=>setTimeout(r,700));
-    if(!M.ok){$('st').textContent='Ce téléphone ne donne pas ses capteurs à la page. Passe en « Pouce posé ».';return}
-  }
   try{navigator.wakeLock&&navigator.wakeLock.request('screen').then(w=>wl=w).catch(()=>{})}catch(e){}
-  try{document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen().catch(()=>{})}catch(e){}
-  $('ui').style.display='none';S.classList.add('on');
-  main().catch(e=>{S.classList.remove('on');$('ui').style.display='';$('st').textContent='Erreur : '+e});
+  $('ui').style.display='none';$('stage').classList.add('on');
+  main().catch(e=>{$('stage').classList.remove('on');$('ui').style.display='';$('st').textContent='Erreur : '+e});
 };
 </script>
 </body>
